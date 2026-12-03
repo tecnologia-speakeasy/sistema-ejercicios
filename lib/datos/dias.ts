@@ -14,6 +14,8 @@ export type DiaResumen = {
   ejercicios: number;
   /** Cuántos de cada tipo (activos). */
   tipos: Partial<Record<TipoEjercicio, number>>;
+  /** Audios activos a los que les falta el texto (no se puede publicar). */
+  sin_texto: number;
   /** Estudiantes que ya lo entregaron (al menos un intento). */
   entregas: number;
   /** Promedio del mejor intento de cada estudiante. */
@@ -30,6 +32,8 @@ export async function listarDias(generacionId: number): Promise<DiaResumen[]> {
             coalesce((SELECT jsonb_object_agg(t.tipo, t.n)
                         FROM (SELECT e.tipo, count(*)::int AS n FROM ejercicios e
                                WHERE e.dia_id = d.id AND e.activo GROUP BY e.tipo) t), '{}'::jsonb) AS tipos,
+            (SELECT count(*)::int FROM ejercicios e
+              WHERE e.dia_id = d.id AND e.activo AND e.tipo = 'transcripcion' AND e.transcripcion IS NULL) AS sin_texto,
             (SELECT count(DISTINCT en.estudiante_id)::int FROM entregas en
               WHERE en.dia_id = d.id AND en.estado <> 'en_progreso') AS entregas,
             (SELECT round(avg(m.mejor))::int
@@ -93,12 +97,16 @@ export async function cambiarPublicado(id: number, publicado: boolean): Promise<
   if (!rowCount) throw new ErrorNegocio("El día no existe.");
 }
 
-// Publica de una vez los días que ya tienen ejercicios (se desbloquean solos en su fecha).
+// Publica de una vez los días que ya tienen ejercicios y a los que no les falta
+// ningún texto de audio (se desbloquean solos en su fecha). Saltar los que
+// tienen audios sin texto evita que validar_publicar_dia aborte todo el UPDATE.
 export async function publicarListos(generacionId: number): Promise<number> {
   const { rowCount } = await query(
     `UPDATE dias d SET publicado = TRUE
       WHERE d.generacion_id = $1 AND NOT d.publicado
-        AND EXISTS (SELECT 1 FROM ejercicios e WHERE e.dia_id = d.id AND e.activo)`,
+        AND EXISTS (SELECT 1 FROM ejercicios e WHERE e.dia_id = d.id AND e.activo)
+        AND NOT EXISTS (SELECT 1 FROM ejercicios e WHERE e.dia_id = d.id AND e.activo
+                           AND e.tipo = 'transcripcion' AND e.transcripcion IS NULL)`,
     [generacionId],
   );
   return rowCount ?? 0;

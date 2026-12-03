@@ -23,9 +23,11 @@ export const PROGRAMAS: Record<Programa, InfoPrograma> = {
   audio_largo: {
     etiqueta: "Audio largo + pregunta abierta",
     descripcion:
-      "Cada día: un audio largo para transcribir literalmente o completar el texto incompleto, y una pregunta abierta.",
-    tipos: ["transcripcion", "completar", "abierta"],
-    esperados: 2,
+      "Cada día: un ejercicio con el audio largo para transcribir completo y su pregunta abierta, en el mismo registro.",
+    // La pregunta abierta va dentro del audio (db/005); «completar» y «abierta»
+    // sueltas ya no se usan en la G1.
+    tipos: ["transcripcion"],
+    esperados: 1,
   },
   audios_cortos: {
     etiqueta: "10 audios cortos",
@@ -65,6 +67,9 @@ export function pesoPorDefecto(programa: Programa, tipo: TipoEjercicio): number 
   if (programa === "audios_cortos") return 10;
   return tipo === "abierta" ? 30 : 70;
 }
+
+/** Peso por defecto de la pregunta abierta que va dentro del audio de G1 (db/005). */
+export const PESO_PREGUNTA_POR_DEFECTO = 30;
 
 /** Intentos por día y estudiante; cuenta el mejor. Igual que en db/003 (CHECK y validar_entrega). */
 export const MAX_INTENTOS = 2;

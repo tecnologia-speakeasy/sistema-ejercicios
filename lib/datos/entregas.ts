@@ -1,10 +1,17 @@
 import "server-only";
 import type { EstudianteActual } from "@/lib/auth/guards";
 import { query, transaction } from "@/lib/db";
-import { calificarEjercicio, puntajeDia, type EjercicioParaCalificar } from "@/lib/ejercicios/calificar";
+import { calificarEjercicio, puntajeDia } from "@/lib/ejercicios/calificar";
+import {
+  partesParaCalificar,
+  partesPublicas,
+  type FilaParaCalificar,
+  type FilaPublica,
+  type PartePublica,
+} from "@/lib/ejercicios/partes";
 import type { Respuestas } from "@/lib/ejercicios/respuestas";
 import { ErrorNegocio } from "@/lib/errores";
-import { MAX_INTENTOS, type EstadoEntrega, type TipoEjercicio } from "@/lib/tipos";
+import { MAX_INTENTOS, type EstadoEntrega } from "@/lib/tipos";
 
 // Lo que hace el estudiante: ver sus días, empezar/retomar uno, guardar solo,
 // entregar (se califica en el servidor) y ver su resultado. Hasta MAX_INTENTOS
@@ -115,17 +122,11 @@ export async function diasDelEstudiante(e: EstudianteActual): Promise<DiaEstudia
   return rows.map((f) => aDia(f, e.generacion_activa));
 }
 
-/** Lo que ve el estudiante de un ejercicio antes de entregar (sin lo secreto). */
-export type EjercicioPublico = {
-  id: number;
-  orden: number;
-  tipo: TipoEjercicio;
-  titulo: string | null;
-  instruccion: string | null;
-  audio_url: string | null;
-  enunciado: string | null;
-  espacios: number | null;
-};
+/**
+ * Lo que ve el estudiante de un ejercicio antes de entregar (sin lo secreto).
+ * En G1 el audio y su pregunta son dos pasos: `clave` identifica cada uno.
+ */
+export type EjercicioPublico = PartePublica;
 
 export type EntregaEnCurso = { id: number; intento: number; borrador: Respuestas };
 
@@ -162,7 +163,7 @@ export async function diaParaPracticar(
 
   const [{ rows: ejercicios }, { rows: entrega }] = await Promise.all([
     // Solo la vista pública: nunca la transcripción, las respuestas ni la rúbrica.
-    query<EjercicioPublico>(
+    query<FilaPublica>(
       `SELECT id, orden, tipo, titulo, instruccion, audio_url, enunciado, espacios
          FROM v_ejercicios_publicos WHERE dia_id = $1 ORDER BY orden`,
       [dia.id],
@@ -173,7 +174,7 @@ export async function diaParaPracticar(
       [dia.id, e.id],
     ),
   ]);
-  return { dia, ejercicios, enCurso: entrega[0] ?? null };
+  return { dia, ejercicios: ejercicios.flatMap(partesPublicas), enCurso: entrega[0] ?? null };
 }
 
 export type InicioEntrega = { tipo: "en_curso"; entrega: EntregaEnCurso } | { tipo: "finalizado" };
@@ -282,24 +283,28 @@ export async function enviarEntrega(
     if (!en.activa) throw new ErrorNegocio("Tu generación está desactivada por ahora: tus respuestas siguen guardadas.");
 
     const finales = en.plazo_vencido ? en.borrador : respuestas;
-    const { rows: ejercicios } = await tx.query<EjercicioParaCalificar>(
-      `SELECT id, tipo, peso::float8 AS peso, transcripcion, respuestas
+    const { rows: ejercicios } = await tx.query<FilaParaCalificar>(
+      `SELECT id, tipo, peso::float8 AS peso, peso_pregunta::float8 AS peso_pregunta, enunciado, transcripcion, respuestas
          FROM ejercicios WHERE dia_id = $1 AND activo ORDER BY orden`,
       [en.dia_id],
     );
-    const calificadas = ejercicios.map((ej) => ({ ej, c: calificarEjercicio(ej, finales[String(ej.id)]) }));
+    // En G1 el audio y su pregunta son dos partes del mismo ejercicio.
+    const calificadas = ejercicios
+      .flatMap(partesParaCalificar)
+      .map((ej) => ({ ej, c: calificarEjercicio(ej, finales[ej.clave]) }));
 
     await tx.query(
-      `INSERT INTO respuestas (entrega_id, ejercicio_id, respuesta, nota, peso, detalle)
-       SELECT $1, x.ejercicio_id, x.respuesta, x.nota, x.peso, x.detalle
+      `INSERT INTO respuestas (entrega_id, ejercicio_id, parte, respuesta, nota, peso, detalle)
+       SELECT $1, x.ejercicio_id, x.parte, x.respuesta, x.nota, x.peso, x.detalle
          FROM jsonb_to_recordset($2::jsonb)
-           AS x(ejercicio_id int, respuesta jsonb, nota numeric, peso numeric, detalle jsonb)
-       ON CONFLICT (entrega_id, ejercicio_id) DO NOTHING`,
+           AS x(ejercicio_id int, parte text, respuesta jsonb, nota numeric, peso numeric, detalle jsonb)
+       ON CONFLICT (entrega_id, ejercicio_id, parte) DO NOTHING`,
       [
         entregaId,
         JSON.stringify(
           calificadas.map(({ ej, c }) => ({
-            ejercicio_id: ej.id,
+            ejercicio_id: ej.ejercicio_id,
+            parte: ej.parte,
             respuesta: c.respuesta,
             nota: c.nota,
             peso: ej.peso,

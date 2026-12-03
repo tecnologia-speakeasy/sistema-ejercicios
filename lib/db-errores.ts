@@ -27,9 +27,24 @@ const MENSAJES_TRIGGER: {
     mensaje: () => "Sube el audio o pega su enlace.",
   },
   {
+    patron: /^Transcripción: escribe lo que dice el audio \(el día está publicado\)/,
+    campo: "transcripcion",
+    mensaje: () => "El día está publicado: escribe lo que dice el audio (o despublica el día primero).",
+  },
+  {
     patron: /^Transcripción: escribe lo que dice el audio/,
     campo: "transcripcion",
     mensaje: () => "Escribe lo que dice el audio: con eso se califica.",
+  },
+  {
+    patron: /^Transcripción: falta el peso de la pregunta abierta/,
+    campo: "peso_pregunta",
+    mensaje: () => "Escribe el peso de la pregunta.",
+  },
+  {
+    patron: /^Transcripción: la pregunta abierta solo va en el programa de audio largo/,
+    campo: "enunciado",
+    mensaje: () => "La pregunta abierta solo va en los audios de la G1 (audio largo).",
   },
   {
     patron: /^Completar: (escribe el texto|marca al menos un espacio)/,

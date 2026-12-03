@@ -35,11 +35,15 @@ export const entradaEjercicioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("transcripcion"),
     ...comunes,
     audio_url: audioUrl.refine((v) => v !== null, "Sube el audio o pega su enlace"),
-    transcripcion: z
-      .string({ error: "Escribe lo que dice el audio" })
-      .trim()
-      .min(1, "Escribe lo que dice el audio: con eso se califica")
-      .max(20_000, "La transcripción es demasiado larga"),
+    // Puede quedar vacía mientras el día no esté publicado (lo revisa la BD, db/004).
+    transcripcion: opcional(20_000, "La transcripción es demasiado larga").optional().transform((v) => v ?? null),
+    // G1: la pregunta abierta del día va en el mismo registro (db/005).
+    enunciado: opcional(2000, "La pregunta es demasiado larga").optional().transform((v) => v ?? null),
+    rubrica: opcional(3000, "La rúbrica es demasiado larga").optional().transform((v) => v ?? null),
+    peso_pregunta: z
+      .union([z.literal(""), peso])
+      .optional()
+      .transform((v) => (v === "" || v === undefined ? null : v)),
   }),
   z.object({
     tipo: z.literal("completar"),
@@ -74,18 +78,38 @@ export type FilaEjercicio = {
   respuestas: string[][] | null;
   rubrica: string | null;
   peso: number;
+  /** Peso de la pregunta abierta de un audio de G1; null si no la trae. */
+  peso_pregunta: number | null;
 };
 
 export type ResultadoFila = { ok: true; fila: FilaEjercicio } | { ok: false; error: string; campo: string };
 
 export function aFilaEjercicio(e: z.output<typeof entradaEjercicioSchema>): ResultadoFila {
-  const base = { tipo: e.tipo, titulo: e.titulo, instruccion: e.instruccion, peso: e.peso, audio_url: e.audio_url };
+  const base = {
+    tipo: e.tipo,
+    titulo: e.titulo,
+    instruccion: e.instruccion,
+    peso: e.peso,
+    audio_url: e.audio_url,
+    peso_pregunta: null,
+  };
   switch (e.tipo) {
-    case "transcripcion":
+    case "transcripcion": {
+      if (e.enunciado && e.peso_pregunta === null) {
+        return { ok: false, error: "Escribe el peso de la pregunta", campo: "peso_pregunta" };
+      }
       return {
         ok: true,
-        fila: { ...base, enunciado: null, transcripcion: e.transcripcion, respuestas: null, rubrica: null },
+        fila: {
+          ...base,
+          enunciado: e.enunciado,
+          transcripcion: e.transcripcion,
+          respuestas: null,
+          rubrica: e.enunciado ? e.rubrica : null,
+          peso_pregunta: e.enunciado ? e.peso_pregunta : null,
+        },
       };
+    }
     case "completar": {
       const m = leerMarcado(e.texto);
       if (!m.ok) return { ok: false, error: m.error, campo: "texto" };

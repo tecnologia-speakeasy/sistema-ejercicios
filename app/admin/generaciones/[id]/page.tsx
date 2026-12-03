@@ -51,7 +51,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   const programa = PROGRAMAS[generacion.programa];
   const publicados = dias.filter((d) => d.publicado).length;
   const conEjercicios = dias.filter((d) => d.ejercicios > 0).length;
-  const listos = dias.filter((d) => !d.publicado && d.ejercicios > 0).length;
+  const listos = dias.filter((d) => !d.publicado && d.ejercicios > 0 && d.sin_texto === 0).length;
+  const audiosSinTexto = dias.reduce((s, d) => s + d.sin_texto, 0);
+  const diasSinTexto = dias.filter((d) => d.sin_texto > 0).length;
   // Días ya desbloqueados que los estudiantes todavía no pueden hacer.
   const atrasados = dias.filter((d) => d.desbloqueado && (!d.publicado || d.ejercicios === 0)).length;
 
@@ -102,6 +104,12 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         <Aviso tono="error" className="mb-5">
           {atrasados === 1 ? "Hay 1 día" : `Hay ${atrasados} días`} cuya fecha ya llegó pero que los estudiantes aún no
           pueden hacer (sin ejercicios o sin publicar).
+        </Aviso>
+      )}
+      {audiosSinTexto > 0 && (
+        <Aviso className="mb-5">
+          {audiosSinTexto === 1 ? "Falta escribir el texto de 1 audio" : `Faltan los textos de ${audiosSinTexto} audios`}{" "}
+          en {diasSinTexto === 1 ? "1 día" : `${diasSinTexto} días`}. Esos días no se pueden publicar hasta completarlos.
         </Aviso>
       )}
 
@@ -169,6 +177,11 @@ function TarjetaDia({ dia: d, programa, estudiantes }: { dia: DiaResumen; progra
             ? "Sin ejercicios"
             : `${resumenTipos}${d.ejercicios < esperados ? ` · faltan ${esperados - d.ejercicios}` : ""}`}
         </p>
+        {d.sin_texto > 0 && (
+          <p className="text-[13px] font-semibold text-error-texto">
+            {d.sin_texto === 1 ? "1 audio sin texto" : `${d.sin_texto} audios sin texto`}
+          </p>
+        )}
         {d.entregas > 0 && (
           <p className="mt-auto text-[13px] text-gris-oscuro">
             <strong className="text-tinta">{d.entregas}</strong>

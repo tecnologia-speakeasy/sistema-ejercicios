@@ -9,10 +9,10 @@ import { calificarTranscripcion, type DetalleTranscripcion } from "./transcripci
 // Cada ejercicio queda con una nota de 0 a 1; el día, con el promedio
 // ponderado por el peso de cada ejercicio, de 0 a 100.
 
+// Una parte de un ejercicio (lib/ejercicios/partes.ts): en G1 el audio y su
+// pregunta abierta se califican por separado.
 export type EjercicioParaCalificar = {
-  id: number;
   tipo: TipoEjercicio;
-  peso: number;
   transcripcion: string | null;
   /** JSONB tal cual: string[][] en completar. */
   respuestas: unknown;

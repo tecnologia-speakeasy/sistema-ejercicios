@@ -56,14 +56,22 @@ export async function procesarEntrega(
   if (!e) return "ocupado";
 
   try {
-    const { rows: items } = await query<EjercicioParaIA & { respuesta_id: string; peso: number }>(
-      `SELECT r.id AS respuesta_id, e.id AS ejercicio_id, e.orden, e.tipo, e.titulo, e.enunciado, e.rubrica,
-              r.respuesta, r.nota::float8 AS nota, r.peso::float8 AS peso, r.detalle, e.respuestas AS correctas
+    // En G1 la pregunta abierta es la parte 'pregunta' del ejercicio del audio
+    // (lib/ejercicios/partes.ts): para la IA es una abierta más, con el id del
+    // ejercicio (cada ejercicio tiene a lo sumo una parte abierta).
+    const { rows: filas } = await query<EjercicioParaIA & { respuesta_id: string; peso: number }>(
+      `SELECT r.id AS respuesta_id, e.id AS ejercicio_id, e.orden,
+              CASE WHEN r.parte = 'pregunta' THEN 'abierta' ELSE e.tipo::text END AS tipo,
+              CASE WHEN r.parte = 'pregunta' THEN NULL ELSE e.titulo END AS titulo,
+              CASE WHEN e.tipo = 'transcripcion' AND r.parte = 'principal' THEN NULL ELSE e.enunciado END AS enunciado,
+              e.rubrica, r.respuesta, r.nota::float8 AS nota, r.peso::float8 AS peso, r.detalle,
+              CASE WHEN r.parte = 'pregunta' THEN NULL ELSE e.respuestas END AS correctas
          FROM respuestas r JOIN ejercicios e ON e.id = r.ejercicio_id
         WHERE r.entrega_id = $1
-        ORDER BY e.orden`,
+        ORDER BY e.orden, r.parte = 'pregunta'`,
       [entregaId],
     );
+    const items = filas.map((it, i) => ({ ...it, orden: i + 1 }));
     const abiertas = items.filter((it) => it.tipo === "abierta" && it.nota === null);
     const salida = leerSalidaEntrega(
       await llamarOpenAI(

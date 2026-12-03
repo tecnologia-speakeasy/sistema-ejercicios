@@ -88,7 +88,7 @@ function Celebracion({ d }: { d: RevisionEstudiante }) {
           <ul className={`grid gap-2 ${d.respuestas.length > 5 ? "sm:grid-cols-2" : ""}`}>
             {d.respuestas.map((r, i) => (
               <li
-                key={r.ejercicio_id}
+                key={r.clave}
                 className="flex min-w-[200px] items-center justify-between gap-5 rounded-[10px] bg-white px-4 py-[9px]"
               >
                 <span className="truncate text-sm text-tinta">

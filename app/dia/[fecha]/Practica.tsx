@@ -163,7 +163,7 @@ export default function Practica({
       setRespuestas(en.borrador);
       marcarGuardado({ respuestas: en.borrador });
       // Retoma en el primer ejercicio sin responder.
-      const pendiente = ejercicios.findIndex((e) => !respondido(e, en.borrador[String(e.id)]));
+      const pendiente = ejercicios.findIndex((e) => !respondido(e, en.borrador[e.clave]));
       setIndice(pendiente === -1 ? Math.max(0, total - 1) : pendiente);
       setFase("practica");
     } catch (e) {
@@ -190,15 +190,15 @@ export default function Practica({
   }
 
   if (!ejercicio) return null;
-  const respuestaActual = respuestas[String(ejercicio.id)];
+  const respuestaActual = respuestas[ejercicio.clave];
   const actualRespondido = respondido(ejercicio, respuestaActual);
   const ultimo = indice >= total - 1;
 
   function cambiarRespuesta(r: RespuestaEjercicio) {
     setRespuestas((prev) => {
       const nuevas = { ...prev };
-      if (r === null) delete nuevas[String(ejercicio.id)];
-      else nuevas[String(ejercicio.id)] = r;
+      if (r === null) delete nuevas[ejercicio.clave];
+      else nuevas[ejercicio.clave] = r;
       return nuevas;
     });
     setError(null);
@@ -210,7 +210,7 @@ export default function Practica({
     else setIndice((i) => i + 1);
   }
 
-  const sinResponder = ejercicios.filter((e) => !respondido(e, respuestas[String(e.id)])).length;
+  const sinResponder = ejercicios.filter((e) => !respondido(e, respuestas[e.clave])).length;
 
   return (
     <div className="fondo-pagina flex min-h-screen flex-1 flex-col text-tinta">
@@ -268,11 +268,11 @@ export default function Practica({
           <nav aria-label="Ejercicios del día" className="max-h-[420px] overflow-y-auto rounded-2xl bg-lavanda px-[22px] py-[18px]">
             <ol>
               {ejercicios.map((e, i) => {
-                const listo = respondido(e, respuestas[String(e.id)]);
+                const listo = respondido(e, respuestas[e.clave]);
                 const actual = i === indice;
                 const puede = i <= indice || listo;
                 return (
-                  <li key={e.id}>
+                  <li key={e.clave}>
                     <button
                       type="button"
                       disabled={!puede}

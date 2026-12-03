@@ -3,6 +3,7 @@ import type { EstudianteActual } from "@/lib/auth/guards";
 import { query } from "@/lib/db";
 import type { Detalle } from "@/lib/ejercicios/calificar";
 import { sinCorrectas } from "@/lib/ejercicios/ocultar";
+import type { Parte } from "@/lib/ejercicios/partes";
 import { sqlALocal } from "@/lib/fechas";
 import type { EstadoEntrega, Programa, TipoEjercicio } from "@/lib/tipos";
 import { diaDelEstudiante, type DiaEstudiante } from "./entregas";
@@ -13,6 +14,10 @@ import { diaDelEstudiante, type DiaEstudiante } from "./entregas";
 
 export type RespuestaRevision = {
   ejercicio_id: number;
+  /** En G1 el audio y su pregunta son dos partes del mismo ejercicio (lib/ejercicios/partes.ts). */
+  parte: Parte;
+  /** Única dentro de la entrega: "328" o "328p". */
+  clave: string;
   orden: number;
   tipo: TipoEjercicio;
   titulo: string | null;
@@ -81,12 +86,20 @@ const SQL = `
          ), '[]'::json) AS intentos,
          coalesce((
            SELECT json_agg(json_build_object(
-                    'ejercicio_id', e.id, 'orden', e.orden, 'tipo', e.tipo, 'titulo', e.titulo,
-                    'instruccion', e.instruccion, 'audio_url', e.audio_url, 'enunciado', e.enunciado,
-                    'transcripcion', e.transcripcion, 'correctas', e.respuestas,
+                    'ejercicio_id', e.id, 'parte', r.parte, 'clave', e.id || CASE WHEN p.pregunta THEN 'p' ELSE '' END,
+                    'orden', e.orden,
+                    'tipo', CASE WHEN p.pregunta THEN 'abierta' ELSE e.tipo::text END,
+                    'titulo', CASE WHEN p.pregunta THEN NULL ELSE e.titulo END,
+                    'instruccion', CASE WHEN p.pregunta THEN NULL ELSE e.instruccion END,
+                    'audio_url', CASE WHEN p.pregunta THEN NULL ELSE e.audio_url END,
+                    -- En una transcripción de G1 el enunciado es la pregunta: va solo en su parte.
+                    'enunciado', CASE WHEN e.tipo = 'transcripcion' AND NOT p.pregunta THEN NULL ELSE e.enunciado END,
+                    'transcripcion', CASE WHEN p.pregunta THEN NULL ELSE e.transcripcion END,
+                    'correctas', CASE WHEN p.pregunta THEN NULL ELSE e.respuestas END,
                     'respuesta', r.respuesta, 'nota', r.nota::float8, 'peso', r.peso::float8,
-                    'detalle', r.detalle, 'feedback', r.feedback) ORDER BY e.orden)
+                    'detalle', r.detalle, 'feedback', r.feedback) ORDER BY e.orden, p.pregunta)
              FROM respuestas r JOIN ejercicios e ON e.id = r.ejercicio_id
+             CROSS JOIN LATERAL (SELECT r.parte = 'pregunta' AS pregunta) p
             WHERE r.entrega_id = en.id), '[]'::json) AS respuestas
     FROM entregas en
     JOIN dias d ON d.id = en.dia_id

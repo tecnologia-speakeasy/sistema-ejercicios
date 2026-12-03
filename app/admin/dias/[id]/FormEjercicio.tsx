@@ -8,7 +8,15 @@ import { AreaTexto, Campo, Entrada } from "@/app/components/ui/Campo";
 import type { EjercicioStaff } from "@/lib/datos/ejercicios";
 import { armarMarcado, leerMarcado, partirEnunciado } from "@/lib/ejercicios/completar";
 import type { EntradaEjercicio } from "@/lib/ejercicios/entrada";
-import { ETIQUETA_TIPO, INSTRUCCION_POR_TIPO, pesoPorDefecto, PROGRAMAS, type Programa, type TipoEjercicio } from "@/lib/tipos";
+import {
+  ETIQUETA_TIPO,
+  INSTRUCCION_POR_TIPO,
+  PESO_PREGUNTA_POR_DEFECTO,
+  pesoPorDefecto,
+  PROGRAMAS,
+  type Programa,
+  type TipoEjercicio,
+} from "@/lib/tipos";
 import { CampoAudio } from "./CampoAudio";
 
 // Crear o editar un ejercicio. Los tipos que se ofrecen dependen del programa
@@ -24,9 +32,10 @@ type Estado = {
   enunciado: string;
   rubrica: string;
   peso: string;
+  peso_pregunta: string;
 };
 
-const CAMPOS = ["tipo", "titulo", "instruccion", "audio_url", "transcripcion", "texto", "enunciado", "rubrica", "peso"];
+const CAMPOS = ["tipo", "titulo", "instruccion", "audio_url", "transcripcion", "texto", "enunciado", "rubrica", "peso", "peso_pregunta"];
 
 const AYUDA_TIPO: Record<TipoEjercicio, string> = {
   transcripcion: "Escuchan el audio y escriben literalmente lo que dice.",
@@ -63,14 +72,18 @@ export default function FormEjercicio({
         ejercicio?.tipo === "completar" && ejercicio.enunciado && ejercicio.respuestas
           ? armarMarcado(ejercicio.enunciado, ejercicio.respuestas)
           : "",
-      enunciado: ejercicio?.tipo === "abierta" ? (ejercicio.enunciado ?? "") : "",
+      // Abierta: la pregunta. Transcripción de G1: su pregunta abierta (db/005).
+      enunciado: ejercicio?.tipo === "completar" ? "" : (ejercicio?.enunciado ?? ""),
       rubrica: ejercicio?.rubrica ?? "",
       peso: String(ejercicio?.peso ?? pesoPorDefecto(programa, tipo)),
+      peso_pregunta: String(ejercicio?.peso_pregunta ?? PESO_PREGUNTA_POR_DEFECTO),
     };
   });
   const [error, setError] = useState<{ mensaje: string; campo?: string } | null>(null);
   const [pendiente, iniciar] = useTransition();
   const conRespuestas = (ejercicio?.respuestas_estudiantes ?? 0) > 0;
+  // G1: el audio y su pregunta abierta van en el mismo ejercicio.
+  const conPregunta = programa === "audio_largo" && e.tipo === "transcripcion";
 
   const cambiar = (parcial: Partial<Estado>) => {
     setE((x) => ({ ...x, ...parcial }));
@@ -88,7 +101,13 @@ export default function FormEjercicio({
 
   function entrada(): EntradaEjercicio {
     const comunes = { titulo: e.titulo, instruccion: e.instruccion, peso: e.peso, audio_url: e.audio_url };
-    if (e.tipo === "transcripcion") return { tipo: "transcripcion", ...comunes, transcripcion: e.transcripcion };
+    if (e.tipo === "transcripcion")
+      return {
+        tipo: "transcripcion",
+        ...comunes,
+        transcripcion: e.transcripcion,
+        ...(conPregunta ? { enunciado: e.enunciado, rubrica: e.rubrica, peso_pregunta: e.peso_pregunta } : {}),
+      };
     if (e.tipo === "completar") return { tipo: "completar", ...comunes, texto: e.texto };
     return { tipo: "abierta", ...comunes, enunciado: e.enunciado, rubrica: e.rubrica };
   }
@@ -149,7 +168,12 @@ export default function FormEjercicio({
             onChange={(x) => cambiar({ titulo: x.target.value })}
           />
         </Campo>
-        <Campo etiqueta="Peso" htmlFor="ej-peso" error={errorDe("peso")} ayuda="En el puntaje del día.">
+        <Campo
+          etiqueta="Peso"
+          htmlFor="ej-peso"
+          error={errorDe("peso")}
+          ayuda={conPregunta ? "Del audio." : "En el puntaje del día."}
+        >
           <Entrada
             id="ej-peso"
             type="number"
@@ -175,7 +199,7 @@ export default function FormEjercicio({
           etiqueta="Lo que dice el audio"
           htmlFor="ej-transcripcion"
           error={errorDe("transcripcion")}
-          ayuda="Con esto se califica, palabra por palabra. No cuentan mayúsculas, puntuación, tildes ni escribir los números en cifras o letras. El estudiante lo ve solo después de entregar."
+          ayuda="Con esto se califica, palabra por palabra. No cuentan mayúsculas, puntuación, tildes ni escribir los números en cifras o letras. El estudiante lo ve solo después de entregar. Puede quedar vacío mientras el día no esté publicado."
         >
           <AreaTexto
             id="ej-transcripcion"
@@ -185,6 +209,53 @@ export default function FormEjercicio({
             invalida={!!errorDe("transcripcion")}
           />
         </Campo>
+      )}
+
+      {conPregunta && (
+        <fieldset className="flex flex-col gap-4 rounded-xl border border-borde-suave p-4">
+          <legend className="px-1 text-sm font-bold text-tinta">Pregunta abierta del día</legend>
+          <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+            <Campo
+              etiqueta="Pregunta (opcional)"
+              htmlFor="ej-pregunta"
+              error={errorDe("enunciado")}
+              ayuda="El estudiante la responde después del audio; la califica la IA de 0 a 10."
+            >
+              <AreaTexto
+                id="ej-pregunta"
+                rows={3}
+                value={e.enunciado}
+                placeholder="What did you do last weekend? Write at least 5 sentences."
+                onChange={(x) => cambiar({ enunciado: x.target.value })}
+                invalida={!!errorDe("enunciado")}
+              />
+            </Campo>
+            <Campo etiqueta="Peso" htmlFor="ej-peso-pregunta" error={errorDe("peso_pregunta")} ayuda="De la pregunta.">
+              <Entrada
+                id="ej-peso-pregunta"
+                type="number"
+                inputMode="decimal"
+                min={1}
+                value={e.peso_pregunta}
+                onChange={(x) => cambiar({ peso_pregunta: x.target.value })}
+                invalida={!!errorDe("peso_pregunta")}
+              />
+            </Campo>
+          </div>
+          <Campo
+            etiqueta="Rúbrica para la IA (opcional)"
+            htmlFor="ej-rubrica-pregunta"
+            error={errorDe("rubrica")}
+            ayuda="Qué debe tener una buena respuesta. Vacía: gramática, vocabulario, coherencia y que responda la pregunta."
+          >
+            <AreaTexto
+              id="ej-rubrica-pregunta"
+              rows={2}
+              value={e.rubrica}
+              onChange={(x) => cambiar({ rubrica: x.target.value })}
+            />
+          </Campo>
+        </fieldset>
       )}
 
       {e.tipo === "completar" && (

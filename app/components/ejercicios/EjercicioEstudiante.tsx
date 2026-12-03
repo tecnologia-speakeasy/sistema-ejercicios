@@ -56,7 +56,7 @@ export function EjercicioEstudiante({
       {/* key = id: al pasar a otro ejercicio el audio arranca de cero. */}
       {e.audio_url && (
         <div className="mb-5">
-          <ReproductorAudio key={e.id} src={e.audio_url} etiqueta={titulo} />
+          <ReproductorAudio key={e.clave} src={e.audio_url} etiqueta={titulo} />
         </div>
       )}
 
@@ -67,11 +67,11 @@ export function EjercicioEstudiante({
           {e.tipo === "abierta" && (
             <p className="mb-3.5 text-base font-semibold whitespace-pre-line text-tinta">{e.enunciado}</p>
           )}
-          <label htmlFor={`ej-${e.id}`} className="sr-only">
+          <label htmlFor={`ej-${e.clave}`} className="sr-only">
             {e.tipo === "transcripcion" ? "Tu transcripción" : "Tu respuesta"}
           </label>
           <textarea
-            id={`ej-${e.id}`}
+            id={`ej-${e.clave}`}
             value={typeof respuesta === "string" ? respuesta : ""}
             onChange={(ev) => onCambio(ev.target.value)}
             placeholder={e.tipo === "transcripcion" ? "Write exactly what you hear…" : "Write your answer here…"}

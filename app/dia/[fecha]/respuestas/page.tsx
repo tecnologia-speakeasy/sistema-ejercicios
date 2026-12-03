@@ -82,7 +82,7 @@ async function Contenido({
         )}
         <ol className="flex flex-col gap-4">
           {d.respuestas.map((r, i) => (
-            <li key={r.ejercicio_id}>
+            <li key={r.clave}>
               <RevisionEjercicio r={r} numero={i + 1} correctasVisibles={visibles} />
             </li>
           ))}

@@ -20,6 +20,7 @@ import { Tarjeta } from "@/app/components/ui/Tarjeta";
 import type { ResultadoAccion } from "@/lib/acciones";
 import type { EjercicioStaff } from "@/lib/datos/ejercicios";
 import { partirEnunciado } from "@/lib/ejercicios/completar";
+import { pesoEnElDia, tienePregunta } from "@/lib/ejercicios/partes";
 import { ETIQUETA_TIPO, PROGRAMAS, type Programa } from "@/lib/tipos";
 import FormEjercicio from "./FormEjercicio";
 import SubirVariosAudios from "./SubirVariosAudios";
@@ -63,9 +64,10 @@ export default function EditorDia({
   };
 
   const activos = ejercicios.filter((e) => e.activo);
-  const pesoTotal = activos.reduce((s, e) => s + e.peso, 0);
+  const sinTexto = activos.filter(faltaTexto).length;
+  const pesoTotal = activos.reduce((s, e) => s + pesoEnElDia(e), 0);
   const info = PROGRAMAS[programa];
-  const soloTranscripcion = info.tipos.length === 1;
+  const variosAudios = programa === "audios_cortos";
 
   return (
     <>
@@ -90,6 +92,13 @@ export default function EditorDia({
           />
         </Tarjeta>
       </div>
+
+      {sinTexto > 0 && (
+        <Aviso className="mb-4">
+          {sinTexto === 1 ? "A 1 audio le falta" : `A ${sinTexto} audios les falta`} el texto de lo que dice. Escríbelo
+          con «Editar» en el menú «⋯» de cada uno; el día se puede publicar cuando estén todos.
+        </Aviso>
+      )}
 
       {error && (
         <Aviso tono="error" className="mb-4">
@@ -124,9 +133,9 @@ export default function EditorDia({
         <Tarjeta className="text-center">
           <p className="font-bold text-titulo">Este día aún no tiene ejercicios.</p>
           <p className="mt-1 text-sm text-gris-oscuro">
-            {soloTranscripcion
+            {variosAudios
               ? "Usa «Subir varios audios» para agregar los audios del día de una vez."
-              : "Agrega el audio largo (transcripción o completar) y la pregunta abierta."}
+              : "Agrega el audio largo con su transcripción y su pregunta abierta (van en el mismo ejercicio)."}
           </p>
         </Tarjeta>
       ) : (
@@ -136,7 +145,7 @@ export default function EditorDia({
               <TarjetaEjercicio
                 e={e}
                 numero={i + 1}
-                porcentaje={e.activo && pesoTotal > 0 ? Math.round((e.peso / pesoTotal) * 100) : null}
+                porcentaje={e.activo && pesoTotal > 0 ? Math.round((pesoEnElDia(e) / pesoTotal) * 100) : null}
                 primero={i === 0}
                 ultimo={i === ejercicios.length - 1}
                 deshabilitado={pendiente}
@@ -217,6 +226,7 @@ function TarjetaEjercicio({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-[15px] font-extrabold text-titulo">{titulo}</h3>
             <Insignia tono="lavanda">{ETIQUETA_TIPO[e.tipo]}</Insignia>
+            {faltaTexto(e) && <Insignia tono="rosa">Falta el texto</Insignia>}
             {!e.activo && <Insignia tono="gris">Desactivado</Insignia>}
             {conRespuestas && (
               <Insignia tono="verde">
@@ -226,6 +236,7 @@ function TarjetaEjercicio({
           </div>
           <p className="mt-0.5 text-[13px] text-gris-oscuro">
             Peso {e.peso}
+            {tienePregunta(e) && ` + pregunta ${e.peso_pregunta}`}
             {porcentaje !== null && ` · ${porcentaje}% del día`}
           </p>
           {e.audio_url && <audio controls preload="none" src={e.audio_url} className="mt-2 h-10 w-full max-w-[520px]" />}
@@ -278,9 +289,30 @@ function TarjetaEjercicio({
   );
 }
 
+// Audio cargado sin su texto (db/004_audios_sin_texto.sql): no se puede publicar.
+function faltaTexto(e: EjercicioStaff): boolean {
+  return e.tipo === "transcripcion" && !e.transcripcion?.trim();
+}
+
 function Contenido({ e }: { e: EjercicioStaff }) {
   const caja = "mt-2 line-clamp-3 rounded-[10px] bg-campo px-3 py-2 text-[14px] leading-relaxed whitespace-pre-line text-tinta";
-  if (e.tipo === "transcripcion") return <p className={caja}>{e.transcripcion}</p>;
+  if (e.tipo === "transcripcion")
+    return (
+      <>
+        {faltaTexto(e) ? (
+          <p className={`${caja} text-gris-oscuro italic`}>Sin texto todavía.</p>
+        ) : (
+          <p className={caja}>{e.transcripcion}</p>
+        )}
+        {tienePregunta(e) && (
+          <p className={caja}>
+            <span className="block text-xs font-bold tracking-wide text-gris uppercase">Pregunta abierta</span>
+            {e.enunciado}
+            {e.rubrica && <span className="block text-[13px] text-gris-oscuro">Rúbrica: {e.rubrica}</span>}
+          </p>
+        )}
+      </>
+    );
   if (e.tipo === "abierta")
     return (
       <p className={caja}>

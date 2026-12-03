@@ -18,7 +18,7 @@ export type EjercicioStaff = FilaEjercicio & {
 export async function listarEjercicios(diaId: number): Promise<EjercicioStaff[]> {
   const { rows } = await query<EjercicioStaff>(
     `SELECT e.id, e.orden, e.tipo, e.titulo, e.instruccion, e.audio_url, e.enunciado, e.transcripcion,
-            e.respuestas, e.rubrica, e.peso::float8 AS peso, e.activo,
+            e.respuestas, e.rubrica, e.peso::float8 AS peso, e.peso_pregunta::float8 AS peso_pregunta, e.activo,
             (SELECT count(*)::int FROM respuestas r WHERE r.ejercicio_id = e.id) AS respuestas_estudiantes
        FROM ejercicios e
       WHERE e.dia_id = $1
@@ -42,13 +42,13 @@ function exigirTipoDelPrograma(programa: Programa, tipo: TipoEjercicio) {
     throw new ErrorNegocio(
       programa === "audios_cortos"
         ? "Esta generación solo lleva audios cortos para transcribir."
-        : "Ese tipo de ejercicio no es de este programa.",
+        : "En la G1 cada día es un audio para transcribir, con su pregunta abierta en el mismo ejercicio.",
       "tipo",
     );
   }
 }
 
-const COLUMNAS_INSERT = `(dia_id, orden, tipo, titulo, instruccion, audio_url, enunciado, transcripcion, respuestas, rubrica, peso)`;
+const COLUMNAS_INSERT = `(dia_id, orden, tipo, titulo, instruccion, audio_url, enunciado, transcripcion, respuestas, rubrica, peso, peso_pregunta)`;
 
 export async function crearEjercicio(diaId: number, f: FilaEjercicio): Promise<number> {
   exigirTipoDelPrograma(await programaDelDia(diaId), f.tipo);
@@ -57,7 +57,7 @@ export async function crearEjercicio(diaId: number, f: FilaEjercicio): Promise<n
     const { rows } = await tx.query<{ id: number }>(
       `INSERT INTO ejercicios ${COLUMNAS_INSERT}
        VALUES ($1, (SELECT coalesce(max(orden), 0) + 1 FROM ejercicios WHERE dia_id = $1),
-               $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
+               $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
        RETURNING id`,
       [
         diaId,
@@ -70,6 +70,7 @@ export async function crearEjercicio(diaId: number, f: FilaEjercicio): Promise<n
         f.respuestas === null ? null : JSON.stringify(f.respuestas),
         f.rubrica,
         f.peso,
+        f.peso_pregunta,
       ],
     );
     return rows[0].id;
@@ -88,7 +89,7 @@ export async function crearVariosAudios(
     const { rowCount } = await tx.query(
       `INSERT INTO ejercicios ${COLUMNAS_INSERT}
        SELECT $1, (SELECT coalesce(max(orden), 0) FROM ejercicios WHERE dia_id = $1) + x.n,
-              'transcripcion', x.titulo, NULL, x.audio_url, NULL, x.transcripcion, NULL, NULL, $3
+              'transcripcion', x.titulo, NULL, x.audio_url, NULL, x.transcripcion, NULL, NULL, $3, NULL
          FROM jsonb_to_recordset($2::jsonb) WITH ORDINALITY AS x(titulo text, audio_url text, transcripcion text, n int)`,
       [diaId, JSON.stringify(audios), peso],
     );
@@ -116,7 +117,7 @@ export async function actualizarEjercicio(id: number, f: FilaEjercicio): Promise
   await query(
     `UPDATE ejercicios
         SET tipo = $2, titulo = $3, instruccion = $4, audio_url = $5, enunciado = $6, transcripcion = $7,
-            respuestas = $8::jsonb, rubrica = $9, peso = $10
+            respuestas = $8::jsonb, rubrica = $9, peso = $10, peso_pregunta = $11
       WHERE id = $1`,
     [
       id,
@@ -129,6 +130,7 @@ export async function actualizarEjercicio(id: number, f: FilaEjercicio): Promise
       f.respuestas === null ? null : JSON.stringify(f.respuestas),
       f.rubrica,
       f.peso,
+      f.peso_pregunta,
     ],
   );
 }
@@ -192,7 +194,7 @@ export async function copiarEjerciciosDe(origenId: number, destinoId: number): P
       `INSERT INTO ejercicios ${COLUMNAS_INSERT}
        SELECT $2, (SELECT coalesce(max(orden), 0) FROM ejercicios WHERE dia_id = $2)
                   + row_number() OVER (ORDER BY o.orden),
-              o.tipo, o.titulo, o.instruccion, o.audio_url, o.enunciado, o.transcripcion, o.respuestas, o.rubrica, o.peso
+              o.tipo, o.titulo, o.instruccion, o.audio_url, o.enunciado, o.transcripcion, o.respuestas, o.rubrica, o.peso, o.peso_pregunta
          FROM ejercicios o WHERE o.dia_id = $1 AND o.activo`,
       [origenId, destinoId],
     );

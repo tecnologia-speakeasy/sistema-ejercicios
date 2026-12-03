@@ -121,7 +121,7 @@ ${bloquesAbiertas}
       content: `El estudiante se llama ${nombre.trim()} y acaba de hacer los ejercicios del día ${dia.numero} (${dia.fecha}) de su práctica de vacaciones: ${
         programa === "audios_cortos"
           ? "10 audios cortos que debía transcribir literalmente (dictado)."
-          : "un audio largo (transcribirlo literalmente o completar el texto incompleto) y una pregunta abierta."
+          : "un audio largo que debía transcribir completo, literalmente, y una pregunta abierta."
       }
 Es su intento ${intento.numero} de ${intento.total} de este día (cuenta el mejor).
 Puntaje automático de este intento${abiertas.length ? " (sin contar todavía las abiertas)" : ""}: ${puntaje ?? "pendiente"}/100.
