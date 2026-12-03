@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { estudianteParaPagina } from "@/lib/auth/guards";
 import { diaParaPracticar, sePuedePracticar, type DiaEstudiante } from "@/lib/datos/entregas";
-import { formatearFecha } from "@/lib/fechas";
 import { FECHA_URL } from "@/lib/tipos";
 import Practica from "./Practica";
 
@@ -37,7 +36,7 @@ async function Contenido({
   const { dia } = datos;
 
   if (!sePuedePracticar(dia, repetir)) {
-    if (dia.estado === "completado" || dia.estado === "calificando") redirect(`/dia/${fecha}/resultado`);
+    if (dia.estado === "completado" || dia.estado === "calificando") redirect(`/dia/${fecha}/respuestas`);
     return <NoDisponible dia={dia} />;
   }
 
@@ -61,7 +60,7 @@ function NoDisponible({ dia }: { dia: DiaEstudiante }) {
   const texto = {
     bloqueado: {
       titulo: "Este día aún no se desbloquea",
-      detalle: `Estará disponible el ${formatearFecha(dia.fecha)} desde las 12:00 a. m. (hora de Colombia).`,
+      detalle: "Cada día se abre a las 12:00 a. m. (hora de Colombia). Vuelve cuando llegue su turno.",
     },
     sin_material: {
       titulo: "Este día aún no está listo",
@@ -79,7 +78,7 @@ function NoDisponible({ dia }: { dia: DiaEstudiante }) {
         Cerrar ✕
       </Link>
       <p className="mb-3 text-sm font-semibold text-white/60">
-        Día {dia.numero} · {formatearFecha(dia.fecha)}
+        Día {dia.numero}
       </p>
       <h1 className="mb-4 text-[clamp(26px,5vw,40px)] leading-tight font-extrabold">{texto.titulo}</h1>
       <p className="mb-9 max-w-[460px] text-[16px] leading-relaxed text-white/80">{texto.detalle}</p>

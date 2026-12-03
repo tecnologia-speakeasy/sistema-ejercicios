@@ -61,15 +61,15 @@ export const INSTRUCCION_POR_TIPO: Record<TipoEjercicio, string> = {
   abierta: "Answer the question in English.",
 };
 
-// Peso por defecto en el puntaje del día. G1: el audio vale más que la abierta
-// (70/30). G2: todos los audios valen lo mismo.
+// Peso por defecto en el puntaje del día. G1: el audio y la pregunta valen lo
+// mismo (50/50). G2: todos los audios valen lo mismo.
 export function pesoPorDefecto(programa: Programa, tipo: TipoEjercicio): number {
   if (programa === "audios_cortos") return 10;
-  return tipo === "abierta" ? 30 : 70;
+  return tipo === "abierta" ? PESO_PREGUNTA_POR_DEFECTO : 50;
 }
 
 /** Peso por defecto de la pregunta abierta que va dentro del audio de G1 (db/005). */
-export const PESO_PREGUNTA_POR_DEFECTO = 30;
+export const PESO_PREGUNTA_POR_DEFECTO = 50;
 
 /** Intentos por día y estudiante; cuenta el mejor. Igual que en db/003 (CHECK y validar_entrega). */
 export const MAX_INTENTOS = 2;
@@ -78,6 +78,17 @@ export const MAX_INTENTOS = 2;
 export function numeroDia(fecha: string, fechaInicio: string): number {
   const ms = Date.parse(`${fecha}T00:00:00Z`) - Date.parse(`${fechaInicio}T00:00:00Z`);
   return Math.round(ms / 86_400_000) + 1;
+}
+
+// Al estudiante no se le muestran fechas, solo días ("el día 27"). El plazo de
+// entrega dicho así; si cae después del último día, "3 días después del día 27".
+export function plazoComoDia(g: { entrega_hasta: string | null; fecha_inicio: string; fecha_fin: string }): string | null {
+  if (!g.entrega_hasta) return null;
+  const n = numeroDia(g.entrega_hasta, g.fecha_inicio);
+  const total = numeroDia(g.fecha_fin, g.fecha_inicio);
+  if (n <= total) return `el día ${n}`;
+  const extra = n - total;
+  return `${extra} ${extra === 1 ? "día" : "días"} después del día ${total}`;
 }
 
 export const FECHA_URL = /^\d{4}-\d{2}-\d{2}$/;

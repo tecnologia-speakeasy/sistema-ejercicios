@@ -8,7 +8,7 @@ import { Spiky } from "./Spiky";
 // "Calificando" de a2 (xs.loadOverlay / loadCard): Spiky y un anillo que avanza
 // solo hasta 90 % (cada 600 ms, de 2 a 10 %) y llega a 100 cuando el servidor
 // responde (`listo`). Spiky se ve también en celular, más pequeño.
-// `demorado`: la IA tarda más de lo normal; se ofrece ir al resultado (el feedback aparece allí).
+// `demorado`: la IA tarda más de lo normal; se ofrece ir a las respuestas (la nota aparece allí).
 export function PantallaCalificando({ listo, demorado = null }: { listo: boolean; demorado?: string | null }) {
   const [avance, setAvance] = useState(4);
 
@@ -37,14 +37,14 @@ export function PantallaCalificando({ listo, demorado = null }: { listo: boolean
         {demorado && !listo && (
           <div className="mt-5 flex flex-col items-center gap-3 border-t border-white/14 pt-4 text-center">
             <p className="text-[13px] leading-snug text-white/75">
-              Está tardando un poco más de lo normal. Puedes esperar aquí o ver tu resultado: la
-              retroalimentación aparecerá allí cuando esté lista.
+              Está tardando un poco más de lo normal. Puedes esperar aquí o ver tus respuestas: la nota de la
+              pregunta aparecerá allí cuando esté lista.
             </p>
             <Link
               href={demorado}
               className="rounded-xl border-[1.5px] border-white/45 bg-white/12 px-4 py-2 text-sm font-semibold text-white hover:bg-white/18"
             >
-              Ver mi resultado
+              Ver mis respuestas
             </Link>
           </div>
         )}

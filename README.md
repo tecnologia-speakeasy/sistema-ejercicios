@@ -2,7 +2,7 @@
 
 Práctica diaria de inglés por generación (vacaciones: 9 dic 2026 → 4 ene 2027). Mismo diseño, login y estructura que `sistema-evaluaciones`, en la misma base de datos pero con su propio schema: **`ejercicio`**.
 
-- **G1** (programa `audio_largo`): cada día **un solo ejercicio** (un registro) con el audio largo, lo que dice (`transcripcion`) y la pregunta abierta (`enunciado`). El estudiante transcribe el audio y luego responde la pregunta: el audio vale 70 % del día (`peso`) y la pregunta 30 % (`peso_pregunta`).
+- **G1** (programa `audio_largo`): cada día **un solo ejercicio** (un registro) con el audio largo, lo que dice (`transcripcion`) y la pregunta abierta (`enunciado`). El estudiante transcribe el audio y luego responde la pregunta: el audio vale 50 % del día (`peso`) y la pregunta 50 % (`peso_pregunta`).
 - **G2** (programa `audios_cortos`): cada día 10 audios cortos para transcribir literalmente. Todos valen lo mismo.
 - Cada día se desbloquea a las 12:00 a. m. (hora de Colombia); los futuros no se le muestran al estudiante. Los días anteriores se pueden hacer hasta el «último día para entregar» de la generación.
 - **Dos intentos por día**: cuenta el mejor. Lo que decía cada audio y las respuestas correctas se muestran cuando termina sus intentos (o cierra el plazo).

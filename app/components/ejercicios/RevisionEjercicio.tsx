@@ -4,14 +4,17 @@ import type { DetalleCompletar } from "@/lib/ejercicios/calificar";
 import { partirEnunciado } from "@/lib/ejercicios/completar";
 import type { DetalleTranscripcion, Operacion } from "@/lib/ejercicios/transcripcion";
 import { ETIQUETA_TIPO } from "@/lib/tipos";
+import { leerDetalleAbierta, marcarRespuesta } from "@/lib/ejercicios/abierta";
+import { Pista } from "./Pista";
 import { ReproductorAudio } from "./ReproductorAudio";
 
 // Un ejercicio ya entregado: lo que escribió, lo que decía el audio, la
 // comparación palabra por palabra (transcripción), los espacios marcados
-// (completar) o la nota y el comentario de la IA (abierta). Lo usan la
-// revisión del estudiante y la vista del staff. Sin correctasVisibles (al
-// estudiante le quedan intentos) solo marca lo que estuvo mal, sin la correcta:
-// los datos ya llegan sin ella (lib/ejercicios/ocultar.ts).
+// (completar) o la nota y la corrección de la IA (abierta). Cada error lleva
+// su corrección en un mensajito (Pista). Lo usan la revisión del estudiante y
+// la vista del staff. Sin correctasVisibles (al estudiante le quedan intentos)
+// no sale el texto completo del audio: los datos ya llegan sin él
+// (lib/ejercicios/ocultar.ts).
 
 export function tonoNota(nota: number | null): string {
   if (nota === null) return "bg-lavanda text-violeta";
@@ -31,7 +34,7 @@ export function RevisionEjercicio({
   mostrarPeso?: boolean;
   correctasVisibles?: boolean;
 }) {
-  const titulo = r.titulo?.trim() || (r.tipo === "abierta" ? "Pregunta abierta" : `Audio ${numero}`);
+  const titulo = r.titulo?.trim() || (r.tipo === "abierta" ? "Pregunta" : `Audio ${numero}`);
   const notaTexto =
     r.nota === null ? "Calificando…" : r.tipo === "abierta" ? `${Math.round(r.nota * 10)}/10` : `${Math.round(r.nota * 100)}%`;
 
@@ -40,7 +43,7 @@ export function RevisionEjercicio({
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-gris">
-            {numero}. {ETIQUETA_TIPO[r.tipo]}
+            {numero}. {r.tipo === "abierta" ? "Pregunta" : ETIQUETA_TIPO[r.tipo]}
             {mostrarPeso && ` · peso ${r.peso}`}
           </p>
           <h2 className="text-[18px] font-extrabold text-titulo">{titulo}</h2>
@@ -79,7 +82,7 @@ function Transcripcion({ r, visibles }: { r: RespuestaRevision; visibles: boolea
       <Bloque titulo="Tu transcripción">
         <p className={textoPlano}>{typeof r.respuesta === "string" ? r.respuesta : <em className="text-gris">(vacía)</em>}</p>
       </Bloque>
-      {visibles && (
+      {visibles && r.transcripcion && (
         <Bloque titulo="Lo que decía el audio">
           <p className={`${textoPlano} bg-lavanda`}>{r.transcripcion}</p>
         </Bloque>
@@ -88,78 +91,66 @@ function Transcripcion({ r, visibles }: { r: RespuestaRevision; visibles: boolea
         <p className="mt-3 text-sm font-semibold text-exito">¡Perfecta! Escribiste las {d.palabras} palabras del audio.</p>
       ) : d && d.ops.length > 0 && (
         <Bloque titulo={`Palabra por palabra · ${d.aciertos} de ${d.palabras} correctas`}>
-          <p className="rounded-[10px] border border-borde-suave px-3.5 py-3 text-[15px] leading-[2]">
+          <p className="rounded-[10px] border border-borde-suave px-3.5 py-3 text-[15px] leading-[2.1]">
             {d.ops.map((o, i) => (
               <Fragment key={i}>
-                {visibles ? <Palabra o={o} /> : <PalabraSinCorrecta o={o} />}{" "}
+                <Palabra o={o} />{" "}
               </Fragment>
             ))}
           </p>
-          {visibles ? <Leyenda /> : <LeyendaSinCorrectas />}
+          <Leyenda />
         </Bloque>
       )}
     </>
   );
 }
 
-// Le quedan intentos: qué escribió mal y dónde le faltó una palabra, sin la correcta.
-function PalabraSinCorrecta({ o }: { o: Operacion }) {
-  switch (o.t) {
-    case "ok":
-      return <span className="text-tinta">{o.p}</span>;
-    case "cambio":
-    case "sobra":
-      return <s className="rounded bg-[rgba(239,68,68,0.10)] px-1 text-error">{o.dada}</s>;
-    case "falta":
-      return (
-        <span
-          title="Aquí te faltó una palabra"
-          aria-label="Aquí te faltó una palabra"
-          className="inline-block w-8 rounded border border-dashed border-error/60 align-middle leading-[1.4]"
-        >
-          &nbsp;
-        </span>
-      );
-  }
-}
+// Igual que los errores de la pregunta: rojo con subrayado punteado, sin tachar.
+const rojo =
+  "bg-[rgba(239,68,68,0.10)] font-semibold text-error underline decoration-error/50 decoration-dotted underline-offset-4";
 
-function LeyendaSinCorrectas() {
-  return (
-    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gris-oscuro">
-      <span>
-        <s className="rounded bg-[rgba(239,68,68,0.10)] px-1 text-error">así</s> palabra mal escrita, distinta o de más
-      </span>
-      <span>
-        <span className="inline-block w-6 rounded border border-dashed border-error/60 align-middle leading-[1.2]">&nbsp;</span>{" "}
-        aquí te faltó una palabra
-      </span>
-      <span className="text-gris">No cuentan mayúsculas, puntuación ni tildes.</span>
-    </p>
-  );
-}
-
+// Cada error con su corrección en el mensajito (pasar el mouse o tocarla).
 function Palabra({ o }: { o: Operacion }) {
   switch (o.t) {
     case "ok":
       return <span className="text-tinta">{o.p}</span>;
     case "cambio":
       return (
-        <span className="whitespace-nowrap">
-          <s className="rounded bg-[rgba(239,68,68,0.10)] px-1 text-error">{o.dada}</s>
-          <span className="ml-0.5 rounded bg-[rgba(34,197,94,0.14)] px-1 font-semibold text-exito">{o.p}</span>
-        </span>
+        <Pista
+          etiqueta={`${o.dada}: se escribe ${o.p}`}
+          mensaje={
+            <>
+              Se escribe: <span className="text-[#86efac]">{o.p}</span>
+            </>
+          }
+          className={rojo}
+        >
+          {o.dada}
+        </Pista>
       );
     case "falta":
       return (
-        <span title="No la escribiste" className="rounded border border-dashed border-exito-borde px-1 font-semibold text-exito">
-          {o.p}
-        </span>
+        <Pista
+          etiqueta={`Aquí te faltó la palabra ${o.p}`}
+          mensaje={
+            <>
+              Te faltó: <span className="text-[#86efac]">{o.p}</span>
+            </>
+          }
+          className="inline-block w-8 border border-dashed border-error/60 align-middle leading-[1.4]"
+        >
+          &nbsp;
+        </Pista>
       );
     case "sobra":
       return (
-        <s title="No estaba en el audio" className="rounded bg-[rgba(239,68,68,0.10)] px-1 text-error">
+        <Pista
+          etiqueta={`${o.dada}: no estaba en el audio`}
+          mensaje="No estaba en el audio"
+          className={rojo}
+        >
           {o.dada}
-        </s>
+        </Pista>
       );
   }
 }
@@ -168,14 +159,13 @@ function Leyenda() {
   return (
     <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gris-oscuro">
       <span>
-        <s className="rounded bg-[rgba(239,68,68,0.10)] px-1 text-error">así</s> escribiste de más o distinto
+        <span className="rounded bg-[rgba(239,68,68,0.10)] px-1 font-semibold text-error underline decoration-error/50 decoration-dotted underline-offset-4">así</span> mal escrita, distinta o de más
       </span>
       <span>
-        <span className="rounded bg-[rgba(34,197,94,0.14)] px-1 font-semibold text-exito">así</span> era
+        <span className="inline-block w-6 rounded border border-dashed border-error/60 align-middle leading-[1.2]">&nbsp;</span>{" "}
+        aquí te faltó una palabra
       </span>
-      <span>
-        <span className="rounded border border-dashed border-exito-borde px-1 font-semibold text-exito">así</span> te faltó
-      </span>
+      <span className="font-semibold text-violeta">Toca o pasa el mouse por una palabra para ver la correcta.</span>
       <span className="text-gris">No cuentan mayúsculas, puntuación ni tildes.</span>
     </p>
   );
@@ -222,21 +212,75 @@ function Completar({ r, visibles }: { r: RespuestaRevision; visibles: boolean })
 }
 
 function Abierta({ r }: { r: RespuestaRevision }) {
+  const texto = typeof r.respuesta === "string" ? r.respuesta : null;
+  // Formato nuevo: errores de pocas palabras marcados sobre la respuesta. Las
+  // entregas calificadas antes solo traen el comentario.
+  const detalle = r.nota !== null ? leerDetalleAbierta(r.detalle) : null;
+  const marcado = texto && detalle ? marcarRespuesta(texto, detalle.palabras) : null;
+  const errores = marcado ? marcado.tramos.some((t) => t.bien) : false;
+  const sinUbicar = marcado?.sinUbicar ?? [];
+  const frases = r.feedback?.trim() ?? "";
+
   return (
     <>
       <Bloque titulo="Pregunta">
         <p className="text-[15px] font-semibold whitespace-pre-line text-tinta">{r.enunciado}</p>
       </Bloque>
       <Bloque titulo="Tu respuesta">
-        <p className={textoPlano}>{typeof r.respuesta === "string" ? r.respuesta : <em className="text-gris">(vacía)</em>}</p>
-      </Bloque>
-      <Bloque titulo="Comentario de la IA">
-        <p className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed text-tinta">
-          {r.nota === null
-            ? "La IA está calificando tu respuesta…"
-            : r.feedback || (r.respuesta === null ? "No respondiste esta pregunta." : "Sin comentario.")}
+        <p className={`${textoPlano} leading-[1.9]`}>
+          {texto === null ? (
+            <em className="text-gris">(vacía)</em>
+          ) : marcado ? (
+            marcado.tramos.map((t, i) =>
+              t.bien ? (
+                <Pista
+                  key={i}
+                  etiqueta={`${t.texto}: se escribe ${t.bien}`}
+                  mensaje={
+                    <>
+                      Se escribe: <span className="text-[#86efac]">{t.bien}</span>
+                    </>
+                  }
+                  className="bg-[rgba(239,68,68,0.10)] font-semibold text-error underline decoration-error/50 decoration-dotted underline-offset-4"
+                >
+                  {t.texto}
+                </Pista>
+              ) : (
+                <Fragment key={i}>{t.texto}</Fragment>
+              ),
+            )
+          ) : (
+            texto
+          )}
         </p>
+        {errores && (
+          <p className="mt-2 text-xs font-semibold text-violeta">
+            Toca o pasa el mouse por las palabras en rojo para ver cómo se escriben.
+          </p>
+        )}
       </Bloque>
+      {r.nota === null ? (
+        <Bloque titulo="Corrección">
+          <p className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] text-tinta">La IA está calificando tu respuesta…</p>
+        </Bloque>
+      ) : texto === null ? (
+        <Bloque titulo="Corrección">
+          <p className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] text-tinta">No respondiste esta pregunta.</p>
+        </Bloque>
+      ) : frases || sinUbicar.length > 0 ? (
+        <Bloque titulo="Corrección">
+          <div className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed whitespace-pre-line text-tinta">
+            {sinUbicar.map((p, i) => (
+              <p key={i}>
+                • &quot;{p.mal}&quot; → &quot;{p.bien}&quot;
+              </p>
+            ))}
+            {frases && <p>{frases}</p>}
+          </div>
+        </Bloque>
+      ) : (
+        !errores && <p className="mt-3 text-sm font-semibold text-exito">¡Muy bien! No encontramos errores.</p>
+      )}
     </>
   );
 }

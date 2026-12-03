@@ -13,7 +13,7 @@ import { ReproductorAudio } from "./ReproductorAudio";
 export type RespuestaEjercicio = string | string[] | null;
 
 export function tituloEjercicio(e: Pick<EjercicioPublico, "titulo" | "tipo">, numero: number): string {
-  return e.titulo?.trim() || (e.tipo === "abierta" ? "Pregunta abierta" : `Audio ${numero}`);
+  return e.titulo?.trim() || (e.tipo === "abierta" ? "Pregunta" : `Audio ${numero}`);
 }
 
 export function respondido(e: EjercicioPublico, r: RespuestaEjercicio | undefined): boolean {
@@ -37,20 +37,24 @@ export function EjercicioEstudiante({
 }) {
   const titulo = tituloEjercicio(e, numero);
   const instruccion = e.instruccion?.trim() || INSTRUCCION_POR_TIPO[e.tipo];
+  // La pregunta se titula "Pregunta": sin etiqueta encima que la repita.
+  const etiqueta = e.tipo === "abierta" ? null : ETIQUETA_TIPO[e.tipo];
 
   return (
     <div>
       {/* Escritorio */}
       <div className="hidden md:block">
-        <p className="mb-1 text-sm font-semibold text-gris">{ETIQUETA_TIPO[e.tipo]}</p>
+        {etiqueta && <p className="mb-1 text-sm font-semibold text-gris">{etiqueta}</p>}
         <h1 className="mb-2.5 text-[26px] font-extrabold text-titulo">{titulo}</h1>
         <p className="mb-[22px] text-base leading-normal text-tinta">{instruccion}</p>
       </div>
       {/* Celular: tarjeta morada */}
-      <div className="degradado-tarjeta-movil mb-[22px] rounded-[20px] px-[22px] pt-[22px] pb-6 text-center text-white md:hidden">
-        <p className="mb-1 text-xs font-semibold tracking-wide text-white/70 uppercase">{ETIQUETA_TIPO[e.tipo]}</p>
-        <h2 className="mb-2 text-[22px] font-extrabold text-white">{titulo}</h2>
-        <p className="text-[15px] leading-normal text-white/90">{instruccion}</p>
+      <div className="degradado-tarjeta-movil mb-4 rounded-2xl px-4 py-3.5 text-center text-white md:hidden">
+        {etiqueta && (
+          <p className="mb-0.5 text-[10px] font-semibold tracking-wide text-white/70 uppercase">{etiqueta}</p>
+        )}
+        <h2 className="mb-1 text-[18px] leading-tight font-extrabold text-white">{titulo}</h2>
+        <p className="text-[13px] leading-snug text-white/90">{instruccion}</p>
       </div>
 
       {/* key = id: al pasar a otro ejercicio el audio arranca de cero. */}

@@ -10,10 +10,9 @@ export function leerIntento(valor: string | string[] | undefined): number | null
   return typeof valor === "string" && Number.isInteger(n) && n >= 1 && n <= MAX_INTENTOS ? n : null;
 }
 
-/** "Repetir el día" (o seguir el intento que dejó a medias), si puede. */
+/** "Repetir intento" (o seguir el intento que dejó a medias), si puede. */
 export function accionRepetir(fecha: string, dia: DiaEstudiante): { href: string; texto: string } | null {
   if (dia.estado === "en_curso") return { href: `/dia/${fecha}`, texto: `Continuar intento ${dia.intentos + 1}` };
   if (!dia.puede_repetir) return null;
-  const quedan = MAX_INTENTOS - dia.intentos;
-  return { href: `/dia/${fecha}?repetir=1`, texto: `Repetir el día (te ${quedan === 1 ? "queda 1 intento" : `quedan ${quedan}`})` };
+  return { href: `/dia/${fecha}?repetir=1`, texto: "Repetir intento" };
 }

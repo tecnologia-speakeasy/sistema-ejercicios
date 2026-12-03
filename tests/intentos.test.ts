@@ -6,16 +6,15 @@ import { calificarTranscripcion } from "@/lib/ejercicios/transcripcion";
 import { accionRepetir, leerIntento } from "@/lib/intentos";
 
 describe("sinCorrectas (le quedan intentos)", () => {
-  it("transcripción: quita lo que decía el audio y la palabra correcta, deja lo que escribió", () => {
+  it("transcripción: quita el texto completo del audio, deja la corrección palabra por palabra", () => {
     const { detalle } = calificarTranscripcion("The yellow house is big.", "The hello house big");
     const r = sinCorrectas({ tipo: "transcripcion" as const, transcripcion: "The yellow house is big.", correctas: null, detalle });
     expect(r.transcripcion).toBeNull();
-    expect(JSON.stringify(r)).not.toContain("yellow");
     expect(r.detalle?.ops).toEqual([
       { t: "ok", p: "the" },
-      { t: "cambio", p: "", dada: "hello" },
+      { t: "cambio", p: "yellow", dada: "hello" },
       { t: "ok", p: "house" },
-      { t: "falta", p: "" },
+      { t: "falta", p: "is" },
       { t: "ok", p: "big" },
     ]);
   });
@@ -61,7 +60,7 @@ describe("accionRepetir", () => {
   it("ofrece repetir si le queda un intento", () => {
     expect(accionRepetir("2026-12-09", dia({}))).toEqual({
       href: "/dia/2026-12-09?repetir=1",
-      texto: "Repetir el día (te queda 1 intento)",
+      texto: "Repetir intento",
     });
   });
   it("con el segundo intento a medias, lo continúa", () => {

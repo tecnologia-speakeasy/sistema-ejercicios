@@ -1,5 +1,6 @@
 import { normalize } from "@/lib/grading/normalize";
 import type { TipoEjercicio } from "@/lib/tipos";
+import type { DetalleAbierta } from "./abierta";
 import { calificarTranscripcion, type DetalleTranscripcion } from "./transcripcion";
 
 // Calificación automática en el servidor. Puro: sin BD.
@@ -21,7 +22,7 @@ export type EjercicioParaCalificar = {
 export type RespuestaDada = string | string[] | null | undefined;
 
 export type DetalleCompletar = { espacios: { dada: string; correcta: boolean }[] };
-export type Detalle = DetalleTranscripcion | DetalleCompletar | null;
+export type Detalle = DetalleTranscripcion | DetalleCompletar | DetalleAbierta | null;
 
 export type Calificacion = {
   /** Lo que se guarda en respuestas.respuesta (null = sin responder). */

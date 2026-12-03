@@ -18,7 +18,12 @@ export type NombreIcono =
   | "descargar"
   | "subir"
   | "buscar"
-  | "basura";
+  | "basura"
+  | "candado"
+  | "audifonos"
+  | "mensaje"
+  | "flecha"
+  | "reproducir";
 
 const TRAZOS: Record<NombreIcono, ReactNode> = {
   // Capas apiladas
@@ -130,6 +135,38 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
       <path d="M14 11v5.5" />
     </>
   ),
+  // Candado (día bloqueado)
+  candado: (
+    <>
+      <rect x="5" y="11" width="14" height="9.5" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  // Audífonos (audio)
+  audifonos: (
+    <>
+      <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+      <rect x="3.5" y="14" width="4.5" height="6.5" rx="1.6" />
+      <rect x="16" y="14" width="4.5" height="6.5" rx="1.6" />
+    </>
+  ),
+  // Globo de texto (pregunta abierta)
+  mensaje: (
+    <>
+      <path d="M4.5 5h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-4.5 3.5V17h-1a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
+      <path d="M8 9.5h8" />
+      <path d="M8 12.8h5" />
+    </>
+  ),
+  // Flecha a la derecha (avanzar)
+  flecha: (
+    <>
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </>
+  ),
+  // Triángulo (empezar)
+  reproducir: <path d="M8 5.5v13l10-6.5-10-6.5Z" fill="currentColor" />,
 };
 
 export function Icono({ nombre, className = "size-5" }: { nombre: NombreIcono; className?: string }) {

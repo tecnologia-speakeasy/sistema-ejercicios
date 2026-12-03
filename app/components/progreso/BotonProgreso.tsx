@@ -45,7 +45,7 @@ export function BotonProgreso({ dias }: { dias: PuntoProgreso[] }) {
             {[...hechos].reverse().map((d) => (
               <li key={d.fecha}>
                 <Link
-                  href={`/dia/${d.fecha}/resultado`}
+                  href={`/dia/${d.fecha}/respuestas`}
                   className="flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-borde bg-white px-4 py-2.5 hover:border-rosa"
                 >
                   <span className="text-sm text-tinta">

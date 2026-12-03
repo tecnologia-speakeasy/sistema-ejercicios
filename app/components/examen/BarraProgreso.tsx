@@ -22,8 +22,8 @@ export function BarraProgreso({
         className="h-2 flex-1 overflow-hidden rounded-full bg-[rgba(120,90,180,0.15)]"
       >
         <div
-          className="degradado-progreso h-full rounded-full transition-[width] duration-300"
-          style={{ width: `${(actual / total) * 100}%` }}
+          className="h-full rounded-full transition-[width] duration-300"
+          style={{ width: `${(actual / total) * 100}%`, background: "linear-gradient(90deg, #9475df 0%, #ff327d 100%)" }}
         />
       </div>
       <span className="shrink-0 text-[15px] font-semibold text-gris">{contador}</span>

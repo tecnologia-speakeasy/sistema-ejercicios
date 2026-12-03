@@ -43,7 +43,7 @@ export function Encabezado({
   );
 
   return (
-    <header className="degradado-barra text-white">
+    <header className="bg-marca text-white">
       <div className="flex items-center justify-between gap-4 px-[18px] py-3 md:px-7">
         <div className="flex min-w-0 items-center gap-6">
           {/* eslint-disable-next-line @next/next/no-img-element -- igual que a2 */}

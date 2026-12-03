@@ -93,7 +93,7 @@
   background: linear-gradient(90deg, #ff327d 0%, #6d2ebf 100%);
 }
 @utility degradado-progreso {
-  background: linear-gradient(90deg, #6d2ebf 0%, #ff327d 100%);
+  background: linear-gradient(90deg, #9475df 0%, #ff327d 100%);
 }
 @utility degradado-opcion {
   background: linear-gradient(100deg, #34206b 0%, #7838d4 100%);

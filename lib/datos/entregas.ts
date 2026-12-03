@@ -314,13 +314,16 @@ export async function enviarEntrega(
       ],
     );
     const puntaje = puntajeDia(calificadas.map(({ ej, c }) => ({ nota: c.nota, peso: ej.peso })));
+    // Sin preguntas abiertas que calificar (G2, o la dejó vacía) no hace falta
+    // la IA: queda lista de una vez. La IA ya no escribe feedback del día.
+    const estado: EstadoEntrega = calificadas.some(({ c }) => c.nota === null) ? "pendiente" : "listo";
     await tx.query(
       `UPDATE entregas
-          SET estado = 'pendiente', puntaje_total = $2, respuestas_borrador = $3::jsonb, completed_at = now()
+          SET estado = $4, puntaje_total = $2, respuestas_borrador = $3::jsonb, completed_at = now()
         WHERE id = $1`,
-      [entregaId, puntaje, JSON.stringify(finales)],
+      [entregaId, puntaje, JSON.stringify(finales), estado],
     );
-    return { estado: "pendiente", fecha: en.fecha };
+    return { estado, fecha: en.fecha };
   });
 }
 

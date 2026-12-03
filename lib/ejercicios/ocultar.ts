@@ -1,11 +1,10 @@
 import type { TipoEjercicio } from "@/lib/tipos";
 import type { Detalle } from "./calificar";
-import type { DetalleTranscripcion, Operacion } from "./transcripcion";
 
-// Mientras le queden intentos, el estudiante no ve lo que decía el audio ni las
-// respuestas correctas (como en evaluaciones): se quitan aquí, en el servidor,
-// antes de pintar la revisión. Ve lo que escribió marcado: qué palabras estaban
-// mal y dónde le faltó una, sin la palabra correcta.
+// Mientras le queden intentos, el estudiante no ve el texto completo del audio
+// ni las respuestas aceptadas de completar: se quitan aquí, en el servidor,
+// antes de pintar la revisión. Sí ve, palabra por palabra, qué escribió mal y
+// cuál era la correcta (en el mensajito de cada palabra): lo pidió el negocio.
 
 type ConCorrectas = {
   tipo: TipoEjercicio;
@@ -14,12 +13,6 @@ type ConCorrectas = {
   detalle: Detalle;
 };
 
-const sinPalabraCorrecta = (o: Operacion): Operacion =>
-  o.t === "cambio" ? { ...o, p: "" } : o.t === "falta" ? { ...o, p: "" } : o;
-
 export function sinCorrectas<T extends ConCorrectas>(r: T): T {
-  const oculto = { ...r, transcripcion: null, correctas: null };
-  if (r.tipo !== "transcripcion" || !r.detalle) return oculto;
-  const d = r.detalle as DetalleTranscripcion;
-  return { ...oculto, detalle: { ...d, ops: d.ops.map(sinPalabraCorrecta) } };
+  return { ...r, transcripcion: null, correctas: null };
 }

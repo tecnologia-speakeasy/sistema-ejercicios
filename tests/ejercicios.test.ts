@@ -75,9 +75,9 @@ describe("abierta y puntaje del día", () => {
     expect(calificarEjercicio(e, "I like the beach").nota).toBeNull();
     expect(calificarEjercicio(e, "  ").nota).toBe(0);
   });
-  it("G1: el audio pesa 70 y la abierta 30", () => {
-    expect(pesoPorDefecto("audio_largo", "transcripcion")).toBe(70);
-    expect(pesoPorDefecto("audio_largo", "abierta")).toBe(30);
+  it("G1: el audio y la abierta pesan 50 cada uno", () => {
+    expect(pesoPorDefecto("audio_largo", "transcripcion")).toBe(50);
+    expect(pesoPorDefecto("audio_largo", "abierta")).toBe(50);
     expect(puntajeDia([{ nota: 1, peso: 70 }, { nota: 0, peso: 30 }])).toBe(70);
     expect(puntajeDia([{ nota: 0.5, peso: 70 }, { nota: 0.8, peso: 30 }])).toBe(59);
     expect(puntajeDia([{ nota: 1, peso: 70 }, { nota: null, peso: 30 }])).toBeNull();

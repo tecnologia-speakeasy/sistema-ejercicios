@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BarraProgreso } from "@/app/components/examen/BarraProgreso";
 import { PantallaCalificando } from "@/app/components/examen/PantallaCalificando";
-import { useAutoguardado, type EstadoGuardado } from "@/app/components/examen/useAutoguardado";
+import {
+  useAutoguardado,
+  type EstadoGuardado,
+} from "@/app/components/examen/useAutoguardado";
 import {
   EjercicioEstudiante,
   respondido,
@@ -13,21 +16,25 @@ import {
   type RespuestaEjercicio,
 } from "@/app/components/ejercicios/EjercicioEstudiante";
 import { Encabezado } from "@/app/components/ui/Encabezado";
-import type { DiaEstudiante, EjercicioPublico, EntregaEnCurso } from "@/lib/datos/entregas";
+import type {
+  DiaEstudiante,
+  EjercicioPublico,
+  EntregaEnCurso,
+} from "@/lib/datos/entregas";
 import type { Respuestas } from "@/lib/ejercicios/respuestas";
-import { formatearFecha } from "@/lib/fechas";
 import { MAX_INTENTOS } from "@/lib/tipos";
 
 // La práctica de un día, con el UX del examen de sistema-evaluaciones:
 //   intro → un ejercicio por pantalla → "Estás entregando el día" →
-//   calificando (Spiky) → resultado (/dia/[fecha]/resultado).
+//   calificando (Spiky) → tus respuestas (/dia/[fecha]/respuestas).
 // El intento lo crea el servidor al tocar "Comenzar" y se retoma si recarga.
 // Las respuestas se guardan solas. Hay MAX_INTENTOS por día: cuenta el mejor.
 
 const MIN_CALIFICANDO_MS = 2500;
 const CONSULTA_ESTADO_MS = 4000;
 const DEMORA_IA_MS = 45_000;
-const SIN_CONEXION = "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
+const SIN_CONEXION =
+  "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
 
 export default function Practica({
   dia,
@@ -46,7 +53,9 @@ export default function Practica({
   generacion: string;
 }) {
   const router = useRouter();
-  const [fase, setFase] = useState<"intro" | "practica" | "confirmar" | "calificando">("intro");
+  const [fase, setFase] = useState<
+    "intro" | "practica" | "confirmar" | "calificando"
+  >("intro");
   const [entregaId, setEntregaId] = useState<number | null>(null);
   const [intento, setIntento] = useState(intentoInicial);
   const [respuestas, setRespuestas] = useState<Respuestas>({});
@@ -65,7 +74,8 @@ export default function Practica({
     };
   }, []);
 
-  const resultado = `/dia/${dia.fecha}/resultado`;
+  // Al terminar va directo a "Tus respuestas" (con la corrección de cada parte).
+  const resultado = `/dia/${dia.fecha}/respuestas`;
   const total = ejercicios.length;
   const ejercicio = ejercicios[indice];
 
@@ -87,24 +97,29 @@ export default function Practica({
 
   // Consulta el estado cada 4 s hasta que la IA termine. A los 45 s ofrece ir
   // al resultado. Devuelve false si el estudiante salió de la pantalla.
-  const esperarIA = useCallback(async (id: number, desde: number): Promise<boolean> => {
-    let avisado = false;
-    while (montado.current) {
-      await new Promise((r) => setTimeout(r, CONSULTA_ESTADO_MS));
-      if (!montado.current) return false;
-      if (!avisado && Date.now() - desde > DEMORA_IA_MS) {
-        avisado = true;
-        setDemorado(true);
+  const esperarIA = useCallback(
+    async (id: number, desde: number): Promise<boolean> => {
+      let avisado = false;
+      while (montado.current) {
+        await new Promise((r) => setTimeout(r, CONSULTA_ESTADO_MS));
+        if (!montado.current) return false;
+        if (!avisado && Date.now() - desde > DEMORA_IA_MS) {
+          avisado = true;
+          setDemorado(true);
+        }
+        try {
+          const res = await fetch(`/api/entregas/${id}/estado`, {
+            cache: "no-store",
+          });
+          if (res.ok && (await res.json())?.estado === "listo") return true;
+        } catch {
+          // Sin conexión: sigue esperando.
+        }
       }
-      try {
-        const res = await fetch(`/api/entregas/${id}/estado`, { cache: "no-store" });
-        if (res.ok && (await res.json())?.estado === "listo") return true;
-      } catch {
-        // Sin conexión: sigue esperando.
-      }
-    }
-    return false;
-  }, []);
+      return false;
+    },
+    [],
+  );
 
   const enviar = useCallback(async () => {
     if (!entregaId || enviando.current) return;
@@ -121,22 +136,40 @@ export default function Practica({
         body: JSON.stringify({ respuestas }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.estado) throw new Error(data?.error ?? SIN_CONEXION);
+      if (!res.ok || !data?.estado)
+        throw new Error(data?.error ?? SIN_CONEXION);
       if (data.estado !== "listo") {
         const listo = await esperarIA(entregaId, desde);
         if (!listo) return;
       }
       setCalificado(true);
-      await new Promise((r) => setTimeout(r, Math.max(0, MIN_CALIFICANDO_MS - (Date.now() - desde)) + 600));
+      await new Promise((r) =>
+        setTimeout(
+          r,
+          Math.max(0, MIN_CALIFICANDO_MS - (Date.now() - desde)) + 600,
+        ),
+      );
       router.replace(resultado);
     } catch (e) {
       enviando.current = false;
       reanudarGuardado();
       setFase("practica");
-      const mensaje = e instanceof Error && e.message !== SIN_CONEXION ? e.message : null;
-      setError(mensaje ?? "No pudimos entregar. Revisa tu conexión e inténtalo de nuevo: tus respuestas están guardadas.");
+      const mensaje =
+        e instanceof Error && e.message !== SIN_CONEXION ? e.message : null;
+      setError(
+        mensaje ??
+          "No pudimos entregar. Revisa tu conexión e inténtalo de nuevo: tus respuestas están guardadas.",
+      );
     }
-  }, [entregaId, respuestas, resultado, router, detenerGuardado, reanudarGuardado, esperarIA]);
+  }, [
+    entregaId,
+    respuestas,
+    resultado,
+    router,
+    detenerGuardado,
+    reanudarGuardado,
+    esperarIA,
+  ]);
 
   useEffect(() => {
     enviarRef.current = enviar;
@@ -163,7 +196,9 @@ export default function Practica({
       setRespuestas(en.borrador);
       marcarGuardado({ respuestas: en.borrador });
       // Retoma en el primer ejercicio sin responder.
-      const pendiente = ejercicios.findIndex((e) => !respondido(e, en.borrador[e.clave]));
+      const pendiente = ejercicios.findIndex(
+        (e) => !respondido(e, en.borrador[e.clave]),
+      );
       setIndice(pendiente === -1 ? Math.max(0, total - 1) : pendiente);
       setFase("practica");
     } catch (e) {
@@ -210,7 +245,9 @@ export default function Practica({
     else setIndice((i) => i + 1);
   }
 
-  const sinResponder = ejercicios.filter((e) => !respondido(e, respuestas[e.clave])).length;
+  const sinResponder = ejercicios.filter(
+    (e) => !respondido(e, respuestas[e.clave]),
+  ).length;
 
   return (
     <div className="fondo-pagina flex min-h-screen flex-1 flex-col text-tinta">
@@ -218,7 +255,11 @@ export default function Practica({
 
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 items-start px-[18px] pt-[18px] pb-10 md:gap-7 md:px-7 md:pt-[34px] md:pb-12">
         <main className="min-w-0 flex-1">
-          <BarraProgreso actual={indice + 1} total={total} contador={`${indice + 1}/${total}`} />
+          <BarraProgreso
+            actual={indice + 1}
+            total={total}
+            contador={`${indice + 1}/${total}`}
+          />
 
           <EjercicioEstudiante
             ejercicio={ejercicio}
@@ -249,7 +290,11 @@ export default function Practica({
               type="button"
               onClick={siguiente}
               disabled={!actualRespondido}
-              title={actualRespondido ? undefined : "Responde el ejercicio para continuar"}
+              title={
+                actualRespondido
+                  ? undefined
+                  : "Responde el ejercicio para continuar"
+              }
               className="cursor-pointer rounded-[10px] bg-rosa px-[26px] py-[11px] text-sm font-semibold text-white transition-colors hover:bg-rosa-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-rosa"
             >
               {ultimo ? "Entregar ✓" : "Siguiente →"}
@@ -261,11 +306,17 @@ export default function Practica({
         {/* Escritorio: los ejercicios del día (xs.stepperCard) */}
         <aside className="hidden w-[270px] shrink-0 flex-col gap-[18px] md:flex">
           <div className="rounded-2xl bg-lavanda px-5 py-4">
-            <p className="text-[13px] text-gris">Día {dia.numero}</p>
-            <p className="text-[17px] font-extrabold text-tinta">{formatearFecha(dia.fecha)}</p>
-            {dia.titulo && <p className="mt-0.5 text-sm text-gris-oscuro">{dia.titulo}</p>}
+            <p className="text-[17px] font-extrabold text-tinta">
+              Día {dia.numero}
+            </p>
+            {dia.titulo && (
+              <p className="mt-0.5 text-sm text-gris-oscuro">{dia.titulo}</p>
+            )}
           </div>
-          <nav aria-label="Ejercicios del día" className="max-h-[420px] overflow-y-auto rounded-2xl bg-lavanda px-[22px] py-[18px]">
+          <nav
+            aria-label="Ejercicios del día"
+            className="max-h-[420px] overflow-y-auto rounded-2xl bg-lavanda px-[22px] py-[18px]"
+          >
             <ol>
               {ejercicios.map((e, i) => {
                 const listo = respondido(e, respuestas[e.clave]);
@@ -285,7 +336,9 @@ export default function Practica({
                     >
                       <span
                         className={`z-[1] shrink-0 rounded-full ${actual ? "size-[15px] shadow-[0_0_0_4px_rgba(255,50,125,0.18)]" : "size-[13px]"} ${
-                          listo || actual ? "bg-rosa" : "border-2 border-borde-paso bg-white"
+                          listo || actual
+                            ? "bg-rosa"
+                            : "border-2 border-borde-paso bg-white"
                         }`}
                       />
                       <span
@@ -311,7 +364,7 @@ export default function Practica({
           >
             Cerrar ✕
           </button>
-          <h2 className="mb-5 max-w-[560px] text-[clamp(30px,6vw,46px)] leading-[1.2] font-extrabold text-white">
+          <h2 className="mb-5 text-[clamp(21px,5.4vw,46px)] leading-[1.2] font-extrabold whitespace-nowrap text-white">
             Estás entregando el día {dia.numero}
           </h2>
           <p className="mb-[18px] max-w-[460px] text-base text-white/80">
@@ -319,8 +372,8 @@ export default function Practica({
               ? `Te ${sinResponder === 1 ? "falta 1 ejercicio" : `faltan ${sinResponder} ejercicios`} por responder. `
               : ""}
             {intento < MAX_INTENTOS
-              ? "Después verás tu puntaje y la retroalimentación, y podrás repetir el día una vez más: cuenta tu mejor intento."
-              : "Es tu último intento: después verás tu puntaje, lo que decía cada audio y la retroalimentación. Cuenta tu mejor intento."}{" "}
+              ? "Después verás tu puntaje y tus respuestas corregidas, y podrás repetir el día una vez más."
+              : "Es tu último intento: después verás tu puntaje, tus respuestas corregidas y lo que decía cada audio. Cuenta tu mejor intento."}{" "}
             ¿Deseas continuar?
           </p>
           <button
@@ -334,7 +387,12 @@ export default function Practica({
         </div>
       )}
 
-      {fase === "calificando" && <PantallaCalificando listo={calificado} demorado={demorado ? resultado : null} />}
+      {fase === "calificando" && (
+        <PantallaCalificando
+          listo={calificado}
+          demorado={demorado ? resultado : null}
+        />
+      )}
     </div>
   );
 }
@@ -347,7 +405,10 @@ function IndicadorGuardado({ estado }: { estado: EstadoGuardado }) {
     sin_conexion: "Sin conexión: reintentando guardar…",
   }[estado];
   return (
-    <p aria-live="polite" className={`mt-4 text-right text-[13px] ${estado === "sin_conexion" ? "text-error-texto" : "text-gris"}`}>
+    <p
+      aria-live="polite"
+      className={`mt-4 text-right text-[13px] ${estado === "sin_conexion" ? "text-error-texto" : "text-gris"}`}
+    >
       {texto}
     </p>
   );
@@ -377,51 +438,79 @@ function Intro({
 }) {
   const partes = [
     audios ? `${audios} ${audios === 1 ? "audio" : "audios"}` : null,
-    abiertas ? `${abiertas} ${abiertas === 1 ? "pregunta abierta" : "preguntas abiertas"}` : null,
+    abiertas
+      ? `${abiertas} ${abiertas === 1 ? "pregunta abierta" : "preguntas abiertas"}`
+      : null,
   ].filter(Boolean);
   return (
     <div className="fondo-intro relative flex min-h-screen flex-1 flex-col items-center justify-center p-6 text-white">
-      <Link href="/" className="absolute top-[22px] right-[30px] z-[2] text-[15px] text-white/85 hover:text-white">
+      <Link
+        href="/"
+        className="absolute top-[22px] right-[30px] z-[2] text-[15px] text-white/85 hover:text-white"
+      >
         Cerrar ✕
       </Link>
       <div className="flex w-full max-w-[760px] animate-fade-up flex-col items-center text-center">
-        <p className="mb-3 text-sm font-semibold tracking-wide text-white/60">
-          Día {dia.numero} · {formatearFecha(dia.fecha)}
-          {dia.titulo ? ` · ${dia.titulo}` : ""} · Intento {intento} de {MAX_INTENTOS}
-        </p>
         <div className="mb-[46px] max-w-full text-left">
           <h1 className="mb-[18px] text-[clamp(26px,5.2vw,44px)] leading-[1.1] font-extrabold">
-            {enCurso ? "Continúa tu práctica" : intento > 1 ? "Repite el día" : "Práctica del día"}
+            {enCurso
+              ? "Continúa tu práctica"
+              : intento > 1
+                ? "Repite el día"
+                : "Práctica del día"}
           </h1>
-          <ul className="flex flex-col gap-2.5 text-[16px] leading-relaxed text-white/85 md:text-[17px]">
-            <Punto>
-              Hoy tienes {partes.join(" y ") || `${total} ejercicios`}. Escucha cada audio las veces que quieras (puedes
-              bajarle la velocidad) y escribe exactamente lo que oyes.
-            </Punto>
-            <Punto>
-              {enCurso
-                ? "Tus respuestas están guardadas: sigues donde ibas."
-                : "Tus respuestas se guardan solas mientras avanzas: puedes salir y continuar después."}
-            </Punto>
-            <Punto>
-              {intento < MAX_INTENTOS
-                ? `Tienes ${MAX_INTENTOS} intentos para este día y cuenta el mejor. Al entregar verás tu puntaje y la retroalimentación.`
-                : dia.puntaje !== null
-                  ? `Es tu último intento: cuenta el mejor (llevas ${dia.puntaje}/100). Al entregar verás también lo que decía cada audio.`
-                  : "Es tu último intento: cuenta el mejor. Al entregar verás también lo que decía cada audio."}
-            </Punto>
-          </ul>
+          {abiertas > 0 ? (
+            // G1: un audio largo y su pregunta.
+            <ul className="flex flex-col gap-2.5 text-[16px] leading-relaxed text-white/85 md:text-[17px]">
+              <Punto>
+                Hoy tienes {audios} {audios === 1 ? "audio" : "audios"}. Escucha
+                cada audio las veces que quieras y escribe exactamente lo que
+                oyes.
+              </Punto>
+              <Punto>
+                Tienes{" "}
+                {abiertas === 1
+                  ? "una pregunta abierta"
+                  : `${abiertas} preguntas abiertas`}
+                , así que escucha con mucha atención.
+              </Punto>
+              <Punto>
+                {intento < MAX_INTENTOS
+                  ? `Tienes ${MAX_INTENTOS} intentos para resolverlo.`
+                  : "Es tu último intento: cuenta el mejor de los dos."}
+              </Punto>
+            </ul>
+          ) : (
+            <ul className="flex flex-col gap-2.5 text-[16px] leading-relaxed text-white/85 md:text-[17px]">
+              {/* G2: solo audios para transcribir. */}
+              <Punto>
+                Hoy tienes {partes.join(" y ") || `${total} ejercicios`}.
+                {audios > 1 ? " Escúchalos las veces que quieras." : " Escúchalo las veces que quieras."}
+              </Punto>
+              <Punto>Escribe exactamente lo que oyes.</Punto>
+              <Punto>
+                {intento < MAX_INTENTOS
+                  ? `Tienes ${MAX_INTENTOS} intentos para resolverlo. Al entregar verás tu puntaje y tus respuestas corregidas.`
+                  : dia.puntaje !== null
+                    ? `Es tu último intento: cuenta el mejor (llevas ${dia.puntaje}/100). Al entregar verás también lo que decía cada audio.`
+                    : "Es tu último intento: cuenta el mejor. Al entregar verás también lo que decía cada audio."}
+              </Punto>
+            </ul>
+          )}
         </div>
         <button
           type="button"
           onClick={onComenzar}
           disabled={iniciando}
-          className="degradado-boton w-full max-w-[320px] cursor-pointer rounded-xl border-2 border-rosa px-6 py-[15px] text-base font-bold text-white shadow-[0_10px_34px_rgba(255,50,125,0.4)] transition-transform hover:-translate-y-px disabled:cursor-wait disabled:opacity-90"
+          className="degradado-boton w-full max-w-[320px] cursor-pointer rounded-xl border-2 border-rosa px-6 py-[15px] text-base font-bold text-white transition-transform hover:-translate-y-px disabled:cursor-wait disabled:opacity-90"
         >
           {iniciando ? "Un momento…" : enCurso ? "Continuar" : "Comenzar"}
         </button>
         {error && (
-          <p role="alert" className="mt-4 max-w-[420px] text-sm text-error-claro">
+          <p
+            role="alert"
+            className="mt-4 max-w-[420px] text-sm text-error-claro"
+          >
             {error}
           </p>
         )}

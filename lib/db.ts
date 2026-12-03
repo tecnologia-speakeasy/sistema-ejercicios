@@ -25,16 +25,36 @@ export function schemaFromUrl(connectionString: string): string {
   return schema;
 }
 
+// Solo para pruebas: FECHA_SIMULADA=2026-12-09 hace que hoy_bogota() devuelva
+// esa fecha en las conexiones de este proceso (db/006_fecha_simulada.sql). Así
+// se ve la app "como si fuera" ese día. Nunca en producción.
+export function fechaSimulada(env: Record<string, string | undefined> = process.env): string | null {
+  const valor = env.FECHA_SIMULADA?.trim();
+  if (!valor) return null;
+  if (env.VERCEL_ENV === "production") return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || Number.isNaN(Date.parse(`${valor}T00:00:00Z`))) {
+    throw new Error(`FECHA_SIMULADA debe ser YYYY-MM-DD, no "${valor}"`);
+  }
+  return valor;
+}
+
+let avisoFecha = false;
+
 function makeClient(): pg.Client {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("Falta la variable de entorno DATABASE_URL");
   }
   const schema = schemaFromUrl(connectionString);
+  const simulada = fechaSimulada();
+  if (simulada && !avisoFecha) {
+    avisoFecha = true;
+    console.warn(`[db] FECHA_SIMULADA: la app se comporta como si hoy fuera ${simulada} (hora de Colombia).`);
+  }
   const client = new Client({
     connectionString,
     // Apunta las consultas (tablas sin prefijo) al schema correcto.
-    options: `-c search_path=${schema},public`,
+    options: `-c search_path=${schema},public${simulada ? ` -c ejercicio.fecha_simulada=${simulada}` : ""}`,
     connectionTimeoutMillis: 10_000,
     // SSL solo si la URL lo pide (sslmode=require).
     ssl: /sslmode=require/.test(connectionString)
