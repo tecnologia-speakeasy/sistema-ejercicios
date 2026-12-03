@@ -27,11 +27,12 @@ export function schemaFromUrl(connectionString: string): string {
 
 // Solo para pruebas: FECHA_SIMULADA=2026-12-09 hace que hoy_bogota() devuelva
 // esa fecha en las conexiones de este proceso (db/006_fecha_simulada.sql). Así
-// se ve la app "como si fuera" ese día. Nunca en producción.
+// se ve la app "como si fuera" ese día. Vale también en producción (lo pidió el
+// negocio para probar antes del arranque): hay que QUITAR la variable en Vercel
+// antes de que empiecen los estudiantes, porque afecta a todos.
 export function fechaSimulada(env: Record<string, string | undefined> = process.env): string | null {
   const valor = env.FECHA_SIMULADA?.trim();
   if (!valor) return null;
-  if (env.VERCEL_ENV === "production") return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || Number.isNaN(Date.parse(`${valor}T00:00:00Z`))) {
     throw new Error(`FECHA_SIMULADA debe ser YYYY-MM-DD, no "${valor}"`);
   }
