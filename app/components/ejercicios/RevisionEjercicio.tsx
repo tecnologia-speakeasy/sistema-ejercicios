@@ -11,7 +11,8 @@ import { ReproductorAudio } from "./ReproductorAudio";
 // (completar) o la nota y el comentario de la IA (abierta). Lo usan la
 // revisión del estudiante y la vista del staff. Sin correctasVisibles (al
 // estudiante le quedan intentos) solo marca lo que estuvo mal, sin la correcta:
-// los datos ya llegan sin ella (lib/ejercicios/ocultar.ts).
+// los datos ya llegan sin ella (lib/ejercicios/ocultar.ts). Sin conNota (el
+// estudiante) no muestra la nota del ejercicio: solo la corrección.
 
 export function tonoNota(nota: number | null): string {
   if (nota === null) return "bg-lavanda text-violeta";
@@ -25,11 +26,13 @@ export function RevisionEjercicio({
   numero,
   mostrarPeso = false,
   correctasVisibles = true,
+  conNota = true,
 }: {
   r: RespuestaRevision;
   numero: number;
   mostrarPeso?: boolean;
   correctasVisibles?: boolean;
+  conNota?: boolean;
 }) {
   const titulo = r.titulo?.trim() || (r.tipo === "abierta" ? "Pregunta abierta" : `Audio ${numero}`);
   const notaTexto =
@@ -45,7 +48,9 @@ export function RevisionEjercicio({
           </p>
           <h2 className="text-[18px] font-extrabold text-titulo">{titulo}</h2>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${tonoNota(r.nota)}`}>{notaTexto}</span>
+        {conNota && (
+          <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${tonoNota(r.nota)}`}>{notaTexto}</span>
+        )}
       </header>
 
       {r.audio_url && (
@@ -230,10 +235,10 @@ function Abierta({ r }: { r: RespuestaRevision }) {
       <Bloque titulo="Tu respuesta">
         <p className={textoPlano}>{typeof r.respuesta === "string" ? r.respuesta : <em className="text-gris">(vacía)</em>}</p>
       </Bloque>
-      <Bloque titulo="Comentario de la IA">
-        <p className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed text-tinta">
+      <Bloque titulo="Correcciones">
+        <p className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed whitespace-pre-line text-tinta">
           {r.nota === null
-            ? "La IA está calificando tu respuesta…"
+            ? "Estamos revisando tu respuesta: la corrección aparecerá aquí en unos segundos…"
             : r.feedback || (r.respuesta === null ? "No respondiste esta pregunta." : "Sin comentario.")}
         </p>
       </Bloque>

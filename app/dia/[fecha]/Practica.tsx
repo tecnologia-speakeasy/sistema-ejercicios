@@ -20,13 +20,13 @@ import { MAX_INTENTOS } from "@/lib/tipos";
 
 // La práctica de un día, con el UX del examen de sistema-evaluaciones:
 //   intro → un ejercicio por pantalla → "Estás entregando el día" →
-//   calificando (Spiky) → resultado (/dia/[fecha]/resultado).
+//   entregando (Spiky) → corrección (/dia/[fecha]/resultado). No espera a la IA:
+//   la corrección de la pregunta abierta aparece sola en esa página.
 // El intento lo crea el servidor al tocar "Comenzar" y se retoma si recarga.
-// Las respuestas se guardan solas. Hay MAX_INTENTOS por día: cuenta el mejor.
+// Las respuestas se guardan solas. Hay MAX_INTENTOS por día. El estudiante no ve
+// puntajes ni retroalimentación: solo la corrección.
 
 const MIN_CALIFICANDO_MS = 2500;
-const CONSULTA_ESTADO_MS = 4000;
-const DEMORA_IA_MS = 45_000;
 const SIN_CONEXION = "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
 
 export default function Practica({
@@ -55,7 +55,6 @@ export default function Practica({
   const [errorIntro, setErrorIntro] = useState<string | null>(null);
   const [iniciando, setIniciando] = useState(false);
   const [calificado, setCalificado] = useState(false);
-  const [demorado, setDemorado] = useState(false);
   const enviando = useRef(false);
   const montado = useRef(true);
   useEffect(() => {
@@ -85,27 +84,6 @@ export default function Practica({
     },
   });
 
-  // Consulta el estado cada 4 s hasta que la IA termine. A los 45 s ofrece ir
-  // al resultado. Devuelve false si el estudiante salió de la pantalla.
-  const esperarIA = useCallback(async (id: number, desde: number): Promise<boolean> => {
-    let avisado = false;
-    while (montado.current) {
-      await new Promise((r) => setTimeout(r, CONSULTA_ESTADO_MS));
-      if (!montado.current) return false;
-      if (!avisado && Date.now() - desde > DEMORA_IA_MS) {
-        avisado = true;
-        setDemorado(true);
-      }
-      try {
-        const res = await fetch(`/api/entregas/${id}/estado`, { cache: "no-store" });
-        if (res.ok && (await res.json())?.estado === "listo") return true;
-      } catch {
-        // Sin conexión: sigue esperando.
-      }
-    }
-    return false;
-  }, []);
-
   const enviar = useCallback(async () => {
     if (!entregaId || enviando.current) return;
     enviando.current = true;
@@ -122,10 +100,6 @@ export default function Practica({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.estado) throw new Error(data?.error ?? SIN_CONEXION);
-      if (data.estado !== "listo") {
-        const listo = await esperarIA(entregaId, desde);
-        if (!listo) return;
-      }
       setCalificado(true);
       await new Promise((r) => setTimeout(r, Math.max(0, MIN_CALIFICANDO_MS - (Date.now() - desde)) + 600));
       router.replace(resultado);
@@ -136,7 +110,7 @@ export default function Practica({
       const mensaje = e instanceof Error && e.message !== SIN_CONEXION ? e.message : null;
       setError(mensaje ?? "No pudimos entregar. Revisa tu conexión e inténtalo de nuevo: tus respuestas están guardadas.");
     }
-  }, [entregaId, respuestas, resultado, router, detenerGuardado, reanudarGuardado, esperarIA]);
+  }, [entregaId, respuestas, resultado, router, detenerGuardado, reanudarGuardado]);
 
   useEffect(() => {
     enviarRef.current = enviar;
@@ -319,8 +293,8 @@ export default function Practica({
               ? `Te ${sinResponder === 1 ? "falta 1 ejercicio" : `faltan ${sinResponder} ejercicios`} por responder. `
               : ""}
             {intento < MAX_INTENTOS
-              ? "Después verás tu puntaje y la retroalimentación, y podrás repetir el día una vez más: cuenta tu mejor intento."
-              : "Es tu último intento: después verás tu puntaje, lo que decía cada audio y la retroalimentación. Cuenta tu mejor intento."}{" "}
+              ? "Después verás tu corrección: qué te quedó bien y qué no. Podrás repetir el día una vez más."
+              : "Es tu último intento: después verás tu corrección y lo que decía cada audio."}{" "}
             ¿Deseas continuar?
           </p>
           <button
@@ -334,7 +308,7 @@ export default function Practica({
         </div>
       )}
 
-      {fase === "calificando" && <PantallaCalificando listo={calificado} demorado={demorado ? resultado : null} />}
+      {fase === "calificando" && <PantallaCalificando listo={calificado} demorado={null} />}
     </div>
   );
 }
@@ -405,10 +379,8 @@ function Intro({
             </Punto>
             <Punto>
               {intento < MAX_INTENTOS
-                ? `Tienes ${MAX_INTENTOS} intentos para este día y cuenta el mejor. Al entregar verás tu puntaje y la retroalimentación.`
-                : dia.puntaje !== null
-                  ? `Es tu último intento: cuenta el mejor (llevas ${dia.puntaje}/100). Al entregar verás también lo que decía cada audio.`
-                  : "Es tu último intento: cuenta el mejor. Al entregar verás también lo que decía cada audio."}
+                ? `Tienes ${MAX_INTENTOS} intentos para este día. Al entregar verás tu corrección: qué te quedó bien y qué no.`
+                : "Es tu último intento. Al entregar verás tu corrección y también lo que decía cada audio."}
             </Punto>
           </ul>
         </div>

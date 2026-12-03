@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BotonProgreso } from "@/app/components/progreso/BotonProgreso";
 import { BotonEnlace } from "@/app/components/ui/Boton";
 import { Encabezado } from "@/app/components/ui/Encabezado";
 import { Insignia, type TonoInsignia } from "@/app/components/ui/InsigniaEstado";
@@ -10,8 +9,9 @@ import { diasDelEstudiante, type DiaEstudiante, type EstadoDia } from "@/lib/dat
 import { formatearFecha } from "@/lib/fechas";
 import { PROGRAMAS } from "@/lib/tipos";
 
-// Inicio del estudiante: la práctica de hoy, su resumen, "Mi progreso" y sus
-// días. Los días cuya fecha no ha llegado no se muestran: aparecen uno por día.
+// Inicio del estudiante: la práctica de hoy, su resumen y todos sus días (los
+// que aún no llegan, bloqueados: se desbloquea uno cada día). Sin puntajes: el
+// estudiante solo ve su corrección.
 export default function Inicio() {
   return (
     <div className="fondo-pagina flex min-h-screen flex-1 flex-col text-tinta">
@@ -27,7 +27,7 @@ const ESTADOS: Record<EstadoDia, { texto: string; tono: TonoInsignia }> = {
   sin_material: { texto: "Próximamente", tono: "lavanda" },
   disponible: { texto: "Disponible", tono: "verde" },
   en_curso: { texto: "En curso", tono: "rosa" },
-  calificando: { texto: "Calificando", tono: "violeta" },
+  calificando: { texto: "Entregado", tono: "violeta" },
   completado: { texto: "Completado", tono: "violeta" },
   cerrado: { texto: "Sin entregar", tono: "rojo" },
 };
@@ -46,10 +46,7 @@ function racha(dias: DiaEstudiante[]): number {
 async function Contenido() {
   const estudiante = await estudianteParaPagina();
   const dias = await diasDelEstudiante(estudiante);
-  const desbloqueados = dias.filter((d) => d.estado !== "bloqueado");
   const hechos = dias.filter((d) => d.estado === "completado" || d.estado === "calificando");
-  const puntajes = hechos.flatMap((d) => (d.puntaje === null ? [] : [d.puntaje]));
-  const promedio = puntajes.length ? Math.round(puntajes.reduce((s, p) => s + p, 0) / puntajes.length) : null;
   const hoy = dias.find((d) => d.es_hoy) ?? null;
   // El siguiente día que se desbloquea (los días son consecutivos: mañana).
   const proximo = dias.find((d) => d.estado === "bloqueado") ?? null;
@@ -62,15 +59,12 @@ async function Contenido() {
     <>
       <Encabezado nombre={estudiante.nombre} detalle={estudiante.generacion_nombre} salir />
       <main className="mx-auto w-full max-w-[1180px] flex-1 px-[18px] pt-8 pb-12 md:px-7 md:pt-10">
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-7">
           <div>
             <p className="mb-1.5 text-sm font-semibold text-gris">{estudiante.generacion_nombre}</p>
             <h1 className="text-[clamp(26px,4vw,34px)] leading-tight font-extrabold text-marca">Hola, {estudiante.nombre}</h1>
             <p className="mt-1.5 max-w-[640px] text-[15px] text-gris-hub">{programa.descripcion}</p>
           </div>
-          {hechos.length > 0 && (
-            <BotonProgreso dias={desbloqueados.map((d) => ({ numero: d.numero, fecha: d.fecha, puntaje: d.puntaje }))} />
-          )}
         </div>
 
         {!estudiante.generacion_activa && (
@@ -79,10 +73,9 @@ async function Contenido() {
           </Tarjeta>
         )}
 
-        {desbloqueados.length > 0 && (
-          <dl className="mb-7 grid grid-cols-3 gap-2.5 sm:gap-4">
-            <Dato titulo="Días completados" valor={`${hechos.length}`} sufijo={`/${desbloqueados.length}`} />
-            <Dato titulo="Promedio" valor={promedio === null ? "—" : `${promedio}`} sufijo={promedio === null ? "" : "/100"} />
+        {dias.length > 0 && (
+          <dl className="mb-7 grid max-w-[520px] grid-cols-2 gap-2.5 sm:gap-4">
+            <Dato titulo="Días completados" valor={`${hechos.length}`} sufijo={`/${dias.length}`} />
             <Dato titulo="Racha" valor={`${diasRacha}`} sufijo={diasRacha === 1 ? " día" : " días"} />
           </dl>
         )}
@@ -100,14 +93,6 @@ async function Contenido() {
             <p className="text-lg font-bold text-titulo">Aún no hay ejercicios</p>
             <p className="mt-1.5 text-[15px] text-gris-oscuro">Cuando tu coordinador los publique, aparecerán aquí.</p>
           </Tarjeta>
-        ) : desbloqueados.length === 0 ? (
-          <Tarjeta className="mx-auto flex max-w-[580px] flex-col items-center text-center">
-            <p className="text-lg font-bold text-titulo">Tu práctica empieza pronto</p>
-            <p className="mt-1.5 text-[15px] text-gris-oscuro">
-              El día 1 se desbloquea el {formatearFecha(dias[0].fecha)} a las 12:00 a. m. (hora de Colombia). Cada día
-              aparecerá uno nuevo.
-            </p>
-          </Tarjeta>
         ) : (
           <section aria-labelledby="titulo-dias">
             <h2 id="titulo-dias" className="mb-3.5 text-[17px] font-bold text-tinta">
@@ -117,7 +102,7 @@ async function Contenido() {
               </span>
             </h2>
             <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5">
-              {desbloqueados.map((d) => (
+              {dias.map((d) => (
                 <li key={d.id}>
                   <TarjetaDia dia={d} />
                 </li>
@@ -125,7 +110,7 @@ async function Contenido() {
             </ul>
             {proximo && (
               <p className="mt-4 text-sm text-gris-oscuro">
-                El día {proximo.numero} se desbloquea el {formatearFecha(proximo.fecha)} a las 12:00 a. m.
+                El día {proximo.numero} se desbloquea el {formatearFecha(proximo.fecha)} a las 12:00 a. m. (hora de Colombia).
               </p>
             )}
           </section>
@@ -154,19 +139,19 @@ function TarjetaHoy({ dia, hayManana }: { dia: DiaEstudiante; hayManana: boolean
       : dia.estado === "en_curso"
         ? { texto: "Continuar la práctica de hoy", href: `/dia/${dia.fecha}` }
         : dia.estado === "completado" || dia.estado === "calificando"
-          ? { texto: "Ver mi resultado", href: `/dia/${dia.fecha}/resultado` }
+          ? { texto: "Ver mi corrección", href: `/dia/${dia.fecha}/resultado` }
           : null;
   const texto =
     dia.estado === "completado"
-      ? `¡Listo por hoy! Sacaste ${dia.puntaje}/100.${
+      ? `¡Listo por hoy!${
           dia.puede_repetir
-            ? " Si quieres, puedes repetirlo una vez más: cuenta tu mejor intento."
+            ? " Si quieres, puedes repetirlo una vez más."
             : hayManana
               ? " Mañana se desbloquea otro día."
               : " ¡Terminaste el último día!"
         }`
       : dia.estado === "calificando"
-        ? "Entregaste la práctica de hoy: estamos terminando de calificarla."
+        ? "Entregaste la práctica de hoy. Ya puedes ver tu corrección."
         : dia.estado === "sin_material"
           ? "La práctica de hoy aún no está lista. Vuelve en un rato."
           : dia.estado === "cerrado"
@@ -203,11 +188,11 @@ function TarjetaDia({ dia }: { dia: DiaEstudiante }) {
       relleno="p-3.5 sm:p-4"
       className={`flex h-full flex-col gap-2 transition-shadow ${href ? "group-hover:shadow-[0_6px_20px_rgba(65,39,107,0.12)]" : ""} ${
         dia.es_hoy ? "!border-rosa" : ""
-      }`}
+      } ${dia.estado === "bloqueado" ? "opacity-60" : ""}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[9px] bg-lavanda text-sm font-bold text-violeta">
-          {dia.numero}
+          {dia.estado === "bloqueado" ? "🔒" : dia.numero}
         </span>
         <Insignia tono={estado.tono}>{dia.es_hoy && dia.estado === "disponible" ? "Hoy" : estado.texto}</Insignia>
       </div>
@@ -215,13 +200,6 @@ function TarjetaDia({ dia }: { dia: DiaEstudiante }) {
         <p className="text-[15px] font-extrabold text-titulo">Día {dia.numero}</p>
         <p className="text-[13px] text-gris-oscuro">{formatearFecha(dia.fecha)}</p>
       </div>
-      {dia.puntaje !== null && (
-        <p className="mt-auto text-[20px] leading-tight font-extrabold text-tinta">
-          {dia.puntaje}
-          <span className="text-sm font-bold text-rosa-hover">/100</span>
-          {dia.intentos > 1 && <span className="ml-1.5 text-xs font-semibold text-gris">mejor de {dia.intentos}</span>}
-        </p>
-      )}
     </Tarjeta>
   );
   return href ? (

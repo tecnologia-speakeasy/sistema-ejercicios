@@ -5,7 +5,7 @@ Práctica diaria de inglés por generación (vacaciones: 9 dic 2026 → 4 ene 20
 - **G1** (programa `audio_largo`): cada día 1 audio largo (transcribirlo literalmente **o** completar el texto incompleto) + 1 pregunta abierta. El audio vale 70 % del día y la abierta 30 %.
 - **G2** (programa `audios_cortos`): cada día 10 audios cortos para transcribir literalmente. Todos valen lo mismo.
 - Cada día se desbloquea a las 12:00 a. m. (hora de Colombia); los futuros no se le muestran al estudiante. Los días anteriores se pueden hacer hasta el «último día para entregar» de la generación.
-- **Dos intentos por día**: cuenta el mejor. Lo que decía cada audio y las respuestas correctas se muestran cuando termina sus intentos (o cierra el plazo).
+- **Dos intentos por día**: para el staff cuenta el mejor. El estudiante no ve puntajes ni feedback: al terminar ve solo su corrección. Lo que decía cada audio y las respuestas correctas se muestran cuando termina sus intentos (o cierra el plazo).
 - Calificación automática en el servidor; la IA (OpenAI) escribe una retroalimentación corta (las confusiones concretas o la felicitación) y califica la pregunta abierta: **una llamada por intento**. Sin correos.
 - Paneles: **estudiante** y **admin** (el de profesores queda para después; el rol `docente` ya existe).
 

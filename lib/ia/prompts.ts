@@ -6,10 +6,10 @@ import type { Mensaje } from "./openai";
 
 // Lo que se le pide a la IA y cómo se lee lo que responde. Puro (sin red ni BD).
 // UNA sola llamada por entrega (cada intento de un estudiante en un día):
-// califica las preguntas abiertas (G1) y escribe la retroalimentación, corta:
-// las confusiones concretas ("escribiste hello y era yellow…") o, si no tuvo
-// errores, la felicitación. La G2 (solo audios) no tiene abiertas: la llamada
-// solo escribe el feedback.
+// califica las preguntas abiertas (G1) —con las correcciones de lo que
+// escribió— y escribe la retroalimentación, corta y con correcciones concretas
+// ("pusiste does y era do…") o, si no tuvo errores, la felicitación. La G2
+// (solo audios) no tiene abiertas: la llamada solo escribe el feedback.
 
 export type EjercicioParaIA = {
   ejercicio_id: number;
@@ -96,7 +96,9 @@ export function promptEntrega(
     .join("\n\n");
 
   const tarea = abiertas.length
-    ? `1. Califica cada pregunta abierta de 0 a 10 según su rúbrica (gramática, vocabulario, coherencia y qué tan bien responde). Una respuesta vacía o irrelevante recibe 0. No asignes siempre el mismo número. Escribe para cada una un comentario en español de una sola oración, amable y concreto: su error más importante y cómo corregirlo, o qué hizo bien si no tiene errores.
+    ? `1. Califica cada pregunta abierta de 0 a 10 según su rúbrica (gramática, vocabulario, coherencia y qué tan bien responde). Una respuesta vacía o irrelevante recibe 0. No asignes siempre el mismo número. Escribe para cada una un comentario en español con las correcciones de lo que escribió: sus errores reales más importantes (hasta 4), cada uno en su propia línea que empiece con "• ", con el fragmento exacto que escribió (corto, solo la parte con el error), la versión correcta y, en pocas palabras, por qué. Ejemplo:
+  • Pusiste "I go to the beach yesterday" y es "I went to the beach yesterday": el pasado de go es went.
+Si no tiene errores, una sola oración diciendo qué hizo bien. No inventes errores.
 
 Preguntas abiertas:
 
@@ -131,11 +133,14 @@ ${JSON.stringify(resumirEjercicios(items), null, 2)}
 
 ${tarea}
 
-Para la retroalimentación del día: CORTA Y CONCISA (máximo unas 70 palabras). El estudiante la lee en el celular.
+Para la retroalimentación del día: CORTA Y CONCISA, CON CORRECCIONES CONCRETAS (máximo unas 90 palabras). El estudiante la lee en el celular.
 - Primera línea: saluda a ${primerNombre(nombre)} por su nombre, de tú, y dile en pocas palabras cómo le fue.
-- Si tuvo errores: señala sus 2 o 3 confusiones más importantes, cada una en su propia línea que empiece con "• ". Di qué escribió, qué era y qué confunde (un sonido, una terminación, palabras que suenan parecido, una palabra pequeña que se le escapa…). Ejemplo:
-  • Escribiste "hello" en vez de "yellow": confundes el sonido /j/ del inicio con /h/.
-  Si un error se repite (por ejemplo, la -s de la tercera persona o los artículos), júntalo en una sola línea. Usa solo errores de la lista: no inventes.
+- Si tuvo errores: corrige sus 3 o 4 errores más importantes, cada uno en su propia línea que empiece con "• ", con el formato: Pusiste "lo que escribió" y era "lo correcto", y después de dos puntos, en pocas palabras, qué confunde (un sonido, una terminación, un tiempo verbal, palabras que suenan parecido, una palabra pequeña que se le escapa…). Ejemplos:
+  • Pusiste "does" y era "do": con I, you, we y they no va la -s.
+  • Pusiste "hello" y era "yellow": confundes el sonido /j/ del inicio con /h/.
+  Toma los errores de los audios de la lista de errores de cada ejercicio${
+        abiertas.length ? "; de la pregunta abierta incluye como máximo su corrección más importante (las demás van en su comentario)" : ""
+      }. Si un error se repite (por ejemplo, la -s de la tercera persona o los artículos), júntalo en una sola línea. No inventes errores.
 - Si no tuvo errores (todo al 100 %): felicítalo en una o dos frases, sin viñetas.${
         intento.puedeRepetir
           ? "\n- Si tuvo errores, termina con una frase corta animándolo a repetir el día: le queda un intento y cuenta el mejor."
