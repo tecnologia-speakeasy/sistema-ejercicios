@@ -373,7 +373,7 @@ export default function Practica({
               : ""}
             {intento < MAX_INTENTOS
               ? "Después verás tu puntaje y tus respuestas corregidas, y podrás repetir el día una vez más."
-              : "Es tu último intento: después verás tu puntaje, tus respuestas corregidas y lo que decía cada audio. Cuenta tu mejor intento."}{" "}
+              : "Es tu último intento: después verás tu puntaje y tus respuestas corregidas. Cuenta tu mejor intento."}{" "}
             ¿Deseas continuar?
           </p>
           <button
@@ -492,8 +492,8 @@ function Intro({
                 {intento < MAX_INTENTOS
                   ? `Tienes ${MAX_INTENTOS} intentos para resolverlo. Al entregar verás tu puntaje y tus respuestas corregidas.`
                   : dia.puntaje !== null
-                    ? `Es tu último intento: cuenta el mejor (llevas ${dia.puntaje}/100). Al entregar verás también lo que decía cada audio.`
-                    : "Es tu último intento: cuenta el mejor. Al entregar verás también lo que decía cada audio."}
+                    ? `Es tu último intento: cuenta el mejor (llevas ${dia.puntaje}/100).`
+                    : "Es tu último intento: cuenta el mejor."}
               </Punto>
             </ul>
           )}

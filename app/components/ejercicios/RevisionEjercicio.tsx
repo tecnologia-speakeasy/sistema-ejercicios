@@ -12,7 +12,7 @@ import { ReproductorAudio } from "./ReproductorAudio";
 // comparación palabra por palabra (transcripción), los espacios marcados
 // (completar) o la nota y la corrección de la IA (abierta). Cada error lleva
 // su corrección en un mensajito (Pista). Lo usan la revisión del estudiante y
-// la vista del staff. Sin correctasVisibles (al estudiante le quedan intentos)
+// la vista del staff. Sin correctasVisibles (aún no entrega ningún intento)
 // no sale el texto completo del audio: los datos ya llegan sin él
 // (lib/ejercicios/ocultar.ts).
 

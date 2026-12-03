@@ -44,7 +44,7 @@ export type DiaEstudiante = {
   intentos: number;
   /** Puede empezar otro intento: le quedan, el día sigue abierto y el anterior ya tiene resultado. */
   puede_repetir: boolean;
-  /** Ya puede ver lo que decía cada audio y las respuestas correctas: usó sus intentos o cerró el plazo. */
+  /** Ya puede ver lo que decía cada audio y las respuestas correctas: entregó al menos un intento o cerró el plazo. */
   correctas_visibles: boolean;
 };
 
@@ -110,7 +110,8 @@ function aDia(f: FilaDia, generacionActiva: boolean): DiaEstudiante {
     intentos,
     // Lo mismo que exige validar_entrega (db/003).
     puede_repetir: abierto && f.empezados < MAX_INTENTOS && (f.ultimo === "listo" || f.ultimo === "error"),
-    correctas_visibles: intentos >= MAX_INTENTOS || f.plazo_vencido,
+    // Lo decidió el negocio: desde el 1.er intento entregado ve lo que decía el audio.
+    correctas_visibles: intentos >= 1 || f.plazo_vencido,
   };
 }
 
