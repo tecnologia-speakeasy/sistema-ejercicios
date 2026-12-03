@@ -12,7 +12,20 @@ export type DetalleAbierta = { palabras: CorreccionPalabra[] };
 /** Un trozo de la respuesta: texto normal o un error con su corrección. */
 export type Tramo = { texto: string; bien?: string };
 
-const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Lo pidió el negocio: puntuación, comas, puntos, espacios y mayúsculas no son
+// errores. Una corrección que solo cambia eso ("i" → "I", "alot," → "alot")
+// no se marca, aunque la IA la devuelva.
+const sinFormato = (s: string) =>
+  s
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[‘’ʼ´`]/g, "'")
+    .replace(/[^\p{L}\p{N}'\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+export const soloFormato = (p: CorreccionPalabra) => sinFormato(p.mal) === sinFormato(p.bien);
+
+const escapar =(s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Primera aparición de `mal` como palabra(s) completa(s) desde `desde`, que no
 // pise un error ya ubicado. Primero tal cual, luego sin distinguir mayúsculas.
@@ -40,7 +53,7 @@ export function marcarRespuesta(
   let cursor = 0;
   for (const p of palabras) {
     const mal = p.mal.trim();
-    if (!mal || !p.bien.trim() || mal === p.bien.trim()) continue;
+    if (!mal || !p.bien.trim() || soloFormato(p)) continue;
     const ocupados = ubicados.map((u) => [u.ini, u.fin] as [number, number]);
     // Van en el orden de la respuesta: se busca después del anterior y, si no, desde el principio.
     let ini = buscar(texto, mal, cursor, ocupados);

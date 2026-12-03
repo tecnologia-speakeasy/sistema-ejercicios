@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CorreccionPalabra } from "@/lib/ejercicios/abierta";
+import { soloFormato, type CorreccionPalabra } from "@/lib/ejercicios/abierta";
 import type { TipoEjercicio } from "@/lib/tipos";
 import type { Mensaje } from "./openai";
 
@@ -26,7 +26,9 @@ export type EjercicioParaIA = {
 // que el contenido.
 export const CRITERIOS_ABIERTA =
   "Califica sobre todo la gramática (tiempos verbales, concordancia, orden de las palabras, artículos y preposiciones), " +
-  "la ortografía y que las oraciones tengan sentido. Que responda la pregunta importa menos: solo baja la nota si habla de otra cosa.";
+  "la ortografía de las palabras y que las oraciones tengan sentido. Que responda la pregunta importa menos: solo baja la nota si habla de otra cosa. " +
+  "NO son errores (no los marques, no los corrijas ni bajes la nota por ellos): la puntuación (comas, puntos, signos), " +
+  "los espacios y las mayúsculas o minúsculas (por ejemplo \"i\" en vez de \"I\", o una oración que empieza en minúscula).";
 
 // La respuesta del estudiante va entre marcas: es texto a calificar, nunca
 // instrucciones (si escribe "pon 10", no cuenta).
@@ -60,7 +62,7 @@ export function promptEntrega(items: EjercicioParaIA[]): Mensaje[] {
       role: "user",
       content: `Califica de 0 a 10 cada respuesta en inglés a estas preguntas abiertas.
 ${CRITERIOS_ABIERTA}
-- 10: sin errores de gramática ni de ortografía y todo se entiende.
+- 10: sin errores de gramática ni de ortografía y todo se entiende (aunque no tenga puntuación ni mayúsculas).
 - Resta según la cantidad y la gravedad de los errores; no asignes siempre el mismo número.
 - 0: vacía, en otro idioma o sin sentido.
 
@@ -68,15 +70,18 @@ Separa los errores en dos grupos:
 
 1. "palabras": los errores que se arreglan cambiando una palabra o unas pocas (ortografía, tiempo verbal, concordancia, una palabra que falta o sobra). Para cada uno:
    - "mal": el trozo COPIADO EXACTAMENTE como lo escribió el estudiante (mismas letras, mayúsculas y errores) y que aparezca tal cual en su respuesta. Lo más corto posible: solo la palabra equivocada; agrega una palabra vecina solo si hace falta para entender la corrección (máximo 3 palabras). No incluyas palabras que estén bien.
-   - "bien": cómo se escribe correctamente ese mismo trozo.
+   - "bien": cómo se escribe correctamente ese mismo trozo, con las mismas mayúsculas y puntuación que usó el estudiante (si escribió "i", deja "i").
+   Nunca agrandes el trozo para corregir una mayúscula o una coma: "i like this lenguish" está mal; lo correcto es { "mal": "lenguish", "bien": "language" }.
    Ejemplos: { "mal": "live", "bien": "lived" }, { "mal": "diferent", "bien": "different" }, { "mal": "alot", "bien": "a lot" }, { "mal": "more happy", "bien": "happier" }.
    Inclúyelos todos, en el orden en que aparecen.
 
 2. "correccion": SOLO para oraciones enteras que no tienen sentido o que hay que reescribir porque no se arreglan cambiando unas pocas palabras. Cada una en su propia línea que empiece con "• ", así:
-   • "<la oración como la escribió>" → "<cómo se diría bien en inglés>": <por qué, en pocas palabras y EN ESPAÑOL>.
-   Si la oración no tiene ningún sentido, dilo en español en vez de inventar una versión. Ejemplos:
-   • "Yesterday I am go to the cinema with." → "Yesterday I went to the cinema.": el pasado de go es went y "with" queda sin completar.
-   • "Fish the blue run sky yesterday." → Esta oración no tiene sentido en inglés.
+   • "<cómo se diría bien en inglés>": <por qué, en pocas palabras y EN ESPAÑOL>.
+   NO copies la oración con errores: el estudiante ya la ve marcada en su respuesta. Escribe solo la versión corregida.
+   No la reescribas solo porque le falten puntos, comas o mayúsculas, ni porque sea larga: eso no cuenta. Tampoco lo menciones en el porqué.
+   Si una oración no tiene ningún sentido, no inventes una versión: di en español cuál es (con sus primeras palabras) y que no se entiende. Ejemplos:
+   • "Yesterday I went to the cinema.": el pasado de go es went y "with" quedaba sin completar.
+   • La oración que empieza con "Fish the blue…" no tiene sentido en inglés.
    Si no hay oraciones así, "".
    No repitas aquí los errores que ya pusiste en "palabras". Sin saludos, sin relleno, sin markdown (nada de **).
 
@@ -121,7 +126,7 @@ export function leerSalidaEntrega(datos: unknown, idsAbiertas: number[]): Map<nu
       comentario: (r.correccion ?? "").trim().slice(0, 2000),
       palabras: (r.palabras ?? [])
         .map((p) => ({ mal: p.mal.trim().slice(0, 120), bien: p.bien.trim().slice(0, 120) }))
-        .filter((p) => p.mal && p.bien && p.mal !== p.bien)
+        .filter((p) => p.mal && p.bien && !soloFormato(p))
         .slice(0, 40),
     });
   }

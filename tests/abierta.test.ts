@@ -31,6 +31,15 @@ describe("marcarRespuesta (pregunta abierta)", () => {
     expect(sinUbicar).toEqual([{ mal: "helo", bien: "hello" }]);
     expect(tramos).toEqual([{ texto: "Hello world" }]);
   });
+  it("no marca puntuación, espacios ni mayúsculas", () => {
+    const { tramos, sinUbicar } = marcarRespuesta("i like it, and i go", [
+      { mal: "i", bien: "I" },
+      { mal: "it,", bien: "it" },
+      { mal: "go", bien: "went" },
+    ]);
+    expect(sinUbicar).toEqual([]);
+    expect(tramos.filter((t) => t.bien)).toEqual([{ texto: "go", bien: "went" }]);
+  });
   it("lee el detalle guardado y tolera el formato viejo", () => {
     expect(leerDetalleAbierta({ palabras: [{ mal: "a", bien: "b" }, { mal: 1 }] })).toEqual({ palabras: [{ mal: "a", bien: "b" }] });
     expect(leerDetalleAbierta(null)).toBeNull();
