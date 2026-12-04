@@ -68,31 +68,34 @@ ${CRITERIOS_ABIERTA}
 
 Separa los errores en dos grupos:
 
-1. "palabras": los errores que se arreglan cambiando una palabra o unas pocas (ortografía, tiempo verbal, concordancia, una palabra que falta o sobra). Para cada uno:
-   - "mal": el trozo COPIADO EXACTAMENTE como lo escribió el estudiante (mismas letras, mayúsculas y errores) y que aparezca tal cual en su respuesta. Lo más corto posible: solo la palabra equivocada; agrega una palabra vecina solo si hace falta para entender la corrección (máximo 3 palabras). No incluyas palabras que estén bien.
+1. "palabras": los errores que se arreglan cambiando una palabra o unas pocas (ortografía, tiempo verbal, concordancia, una preposición, artículo o conector que falta o sobra). Para cada uno:
+   - "mal": el trozo COPIADO EXACTAMENTE como lo escribió el estudiante (mismas letras, mayúsculas y errores) y que aparezca tal cual en su respuesta. Lo más corto posible: solo la palabra equivocada; si falta una palabra, toma la palabra de al lado (máximo 3 palabras). No incluyas palabras que estén bien.
    - "bien": cómo se escribe correctamente ese mismo trozo, con las mismas mayúsculas y puntuación que usó el estudiante (si escribió "i", deja "i").
-   Nunca agrandes el trozo para corregir una mayúscula o una coma: "i like this lenguish" está mal; lo correcto es { "mal": "lenguish", "bien": "language" }.
-   Ejemplos: { "mal": "live", "bien": "lived" }, { "mal": "diferent", "bien": "different" }, { "mal": "alot", "bien": "a lot" }, { "mal": "more happy", "bien": "happier" }.
+   - "por_que": una explicación MUY corta en español (máximo 15 palabras) SOLO si es un error de gramática que conviene entender (tiempo verbal, preposición o conector que falta, concordancia, orden de las palabras, artículo). Si es solo una letra de más o de menos o una palabra mal escrita, "".
+   Nunca agrandes el trozo para corregir una mayúscula o una coma: "i like this lenguish" está mal; lo correcto es { "mal": "lenguish", "bien": "language", "por_que": "" }.
+   Ejemplos:
+   { "mal": "becaus", "bien": "because", "por_que": "" }
+   { "mal": "live", "bien": "lived", "por_que": "Hablas de hace cinco años: va en pasado." }
+   { "mal": "listening music", "bien": "listening to music", "por_que": "Listen siempre va con to antes de lo que escuchas." }
+   { "mal": "more happy", "bien": "happier", "por_que": "Los adjetivos cortos forman el comparativo con -er." }
    Inclúyelos todos, en el orden en que aparecen.
 
-2. "correccion": SOLO para oraciones enteras que no tienen sentido o que hay que reescribir porque no se arreglan cambiando unas pocas palabras. Cada una en su propia línea que empiece con "• ", así:
-   • "<cómo se diría bien en inglés>": <por qué, en pocas palabras y EN ESPAÑOL>.
-   NO copies la oración con errores: el estudiante ya la ve marcada en su respuesta. Escribe solo la versión corregida.
-   No la reescribas solo porque le falten puntos, comas o mayúsculas, ni porque sea larga: eso no cuenta. Tampoco lo menciones en el porqué.
-   Si una oración no tiene ningún sentido, no inventes una versión: di en español cuál es (con sus primeras palabras) y que no se entiende. Ejemplos:
-   • "Yesterday I went to the cinema.": el pasado de go es went y "with" quedaba sin completar.
-   • La oración que empieza con "Fish the blue…" no tiene sentido en inglés.
-   Si no hay oraciones así, "".
-   No repitas aquí los errores que ya pusiste en "palabras". Sin saludos, sin relleno, sin markdown (nada de **).
-
-Si no tiene errores: "palabras": [] y "correccion": "".
+2. "correccion": la retroalimentación de la respuesta, en español, en viñetas (cada línea empieza con "• "). Más detallada y explicada que las palabras: es donde el estudiante aprende.
+   - Explica los 2 o 3 puntos de gramática más importantes que se repiten en su respuesta (por ejemplo, el pasado de los verbos, preposiciones que faltan, el orden de los adjetivos), con un ejemplo corregido de su propia respuesta. No repitas cada error de ortografía: esos ya se ven en las palabras marcadas.
+   - Si le faltan conectores (because, but, so, also, then, after that…) o sus oraciones quedan sueltas, dilo y muestra cómo unir dos de sus ideas con uno.
+   - Si la respuesta es muy corta o no responde todo lo que pide la pregunta, dilo y dale una o dos oraciones de ejemplo en inglés para ampliarla.
+   - Si hay oraciones que no se arreglan cambiando unas pocas palabras, escribe solo la versión corregida en inglés y por qué: • "<oración corregida>": <por qué>. NO copies la oración con errores: el estudiante ya la ve marcada.
+   - Si una oración no tiene ningún sentido, no inventes una versión: di cuál es (con sus primeras palabras) y que no se entiende.
+   - No hables de puntuación, mayúsculas ni del largo de las oraciones.
+   - Entre 2 y 5 viñetas, máximo unas 110 palabras. Sin saludos, sin relleno, sin markdown (nada de **).
+   - Si la respuesta está bien y completa: una sola viñeta diciendo qué hizo bien y, si aplica, una sugerencia para enriquecerla.
 
 Preguntas:
 
 ${bloques}
 
 Responde EXCLUSIVAMENTE en JSON con esta forma exacta:
-{ "abiertas": [ { "id": <numero>, "score": <entero 0-10>, "palabras": [ { "mal": "<texto>", "bien": "<texto>" } ], "correccion": "<texto>" } ] }`,
+{ "abiertas": [ { "id": <numero>, "score": <entero 0-10>, "palabras": [ { "mal": "<texto>", "bien": "<texto>", "por_que": "<texto o vacío>" } ], "correccion": "<texto>" } ] }`,
     },
   ];
 }
@@ -103,7 +106,7 @@ const salida = z.object({
       id: z.coerce.number().int(),
       score: z.coerce.number().finite(),
       palabras: z
-        .array(z.object({ mal: z.coerce.string(), bien: z.coerce.string() }))
+        .array(z.object({ mal: z.coerce.string(), bien: z.coerce.string(), por_que: z.coerce.string().optional().catch(undefined) }))
         .optional()
         .catch([]),
       correccion: z.string().optional(),
@@ -125,7 +128,11 @@ export function leerSalidaEntrega(datos: unknown, idsAbiertas: number[]): Map<nu
       nota: Math.max(0, Math.min(10, Math.round(r.score))),
       comentario: (r.correccion ?? "").trim().slice(0, 2000),
       palabras: (r.palabras ?? [])
-        .map((p) => ({ mal: p.mal.trim().slice(0, 120), bien: p.bien.trim().slice(0, 120) }))
+        .map((p) => ({
+          mal: p.mal.trim().slice(0, 120),
+          bien: p.bien.trim().slice(0, 120),
+          ...(p.por_que?.trim() ? { porque: p.por_que.trim().slice(0, 200) } : {}),
+        }))
         .filter((p) => p.mal && p.bien && !soloFormato(p))
         .slice(0, 40),
     });

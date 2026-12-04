@@ -235,10 +235,11 @@ function Abierta({ r }: { r: RespuestaRevision }) {
               t.bien ? (
                 <Pista
                   key={i}
-                  etiqueta={`${t.texto}: se escribe ${t.bien}`}
+                  etiqueta={`${t.texto}: se escribe ${t.bien}${t.porque ? `. ${t.porque}` : ""}`}
                   mensaje={
                     <>
                       Se escribe: <span className="text-[#86efac]">{t.bien}</span>
+                      {t.porque && <span className="mt-1 block font-normal text-white/85">{t.porque}</span>}
                     </>
                   }
                   className="bg-[rgba(239,68,68,0.10)] font-semibold text-error underline decoration-error/50 decoration-dotted underline-offset-4"
@@ -272,7 +273,7 @@ function Abierta({ r }: { r: RespuestaRevision }) {
           <div className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed whitespace-pre-line text-tinta">
             {sinUbicar.map((p, i) => (
               <p key={i}>
-                • &quot;{p.mal}&quot; → &quot;{p.bien}&quot;
+                • &quot;{p.mal}&quot; → &quot;{p.bien}&quot;{p.porque ? `: ${p.porque}` : ""}
               </p>
             ))}
             {frases && <p>{frases}</p>}

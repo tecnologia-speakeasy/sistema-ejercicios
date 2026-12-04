@@ -54,7 +54,7 @@ export function Pista({
       {abierto && (
         <span
           role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 animate-fade-up rounded-lg bg-tinta px-2.5 py-1.5 text-[13px] leading-tight font-semibold whitespace-nowrap text-white shadow-[0_6px_18px_rgba(30,20,50,0.25)]"
+          className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 animate-fade-up w-max max-w-[min(260px,80vw)] rounded-lg bg-tinta px-2.5 py-1.5 text-[13px] leading-snug font-semibold text-white shadow-[0_6px_18px_rgba(30,20,50,0.25)]"
         >
           {mensaje}
           <span

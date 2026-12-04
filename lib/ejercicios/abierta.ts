@@ -5,12 +5,17 @@
 // (la IA los copió distinto) se muestran abajo, con la corrección de las frases.
 // Puro: sin BD.
 
-export type CorreccionPalabra = { mal: string; bien: string };
+export type CorreccionPalabra = {
+  mal: string;
+  bien: string;
+  /** Explicación corta, solo en errores de gramática (vacía o ausente en los de ortografía). */
+  porque?: string;
+};
 /** respuestas.detalle de la parte abierta, ya calificada por la IA. */
 export type DetalleAbierta = { palabras: CorreccionPalabra[] };
 
 /** Un trozo de la respuesta: texto normal o un error con su corrección. */
-export type Tramo = { texto: string; bien?: string };
+export type Tramo = { texto: string; bien?: string; porque?: string };
 
 // Lo pidió el negocio: puntuación, comas, puntos, espacios y mayúsculas no son
 // errores. Una corrección que solo cambia eso ("i" → "I", "alot," → "alot")
@@ -48,7 +53,7 @@ export function marcarRespuesta(
   texto: string,
   palabras: CorreccionPalabra[],
 ): { tramos: Tramo[]; sinUbicar: CorreccionPalabra[] } {
-  const ubicados: { ini: number; fin: number; bien: string }[] = [];
+  const ubicados: { ini: number; fin: number; bien: string; porque?: string }[] = [];
   const sinUbicar: CorreccionPalabra[] = [];
   let cursor = 0;
   for (const p of palabras) {
@@ -59,10 +64,10 @@ export function marcarRespuesta(
     let ini = buscar(texto, mal, cursor, ocupados);
     if (ini === -1) ini = buscar(texto, mal, 0, ocupados);
     if (ini === -1) {
-      sinUbicar.push({ mal, bien: p.bien.trim() });
+      sinUbicar.push({ mal, bien: p.bien.trim(), ...(p.porque?.trim() ? { porque: p.porque.trim() } : {}) });
       continue;
     }
-    ubicados.push({ ini, fin: ini + mal.length, bien: p.bien.trim() });
+    ubicados.push({ ini, fin: ini + mal.length, bien: p.bien.trim(), porque: p.porque?.trim() || undefined });
     cursor = ini + mal.length;
   }
 
@@ -71,7 +76,7 @@ export function marcarRespuesta(
   let pos = 0;
   for (const u of ubicados) {
     if (u.ini > pos) tramos.push({ texto: texto.slice(pos, u.ini) });
-    tramos.push({ texto: texto.slice(u.ini, u.fin), bien: u.bien });
+    tramos.push({ texto: texto.slice(u.ini, u.fin), bien: u.bien, ...(u.porque ? { porque: u.porque } : {}) });
     pos = u.fin;
   }
   if (pos < texto.length) tramos.push({ texto: texto.slice(pos) });
@@ -85,6 +90,6 @@ export function leerDetalleAbierta(detalle: unknown): DetalleAbierta | null {
   return {
     palabras: d.palabras
       .filter((p): p is CorreccionPalabra => typeof p?.mal === "string" && typeof p?.bien === "string")
-      .map((p) => ({ mal: p.mal, bien: p.bien })),
+      .map((p) => ({ mal: p.mal, bien: p.bien, ...(typeof p.porque === "string" && p.porque.trim() ? { porque: p.porque.trim() } : {}) })),
   };
 }
