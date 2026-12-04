@@ -5,6 +5,7 @@ import { partirEnunciado } from "@/lib/ejercicios/completar";
 import type { DetalleTranscripcion, Operacion } from "@/lib/ejercicios/transcripcion";
 import { ETIQUETA_TIPO } from "@/lib/tipos";
 import { leerDetalleAbierta, marcarRespuesta } from "@/lib/ejercicios/abierta";
+import { ConNegritas, ParrafosConNegritas } from "./ConNegritas";
 import { Pista } from "./Pista";
 import { ReproductorAudio } from "./ReproductorAudio";
 
@@ -235,11 +236,15 @@ function Abierta({ r }: { r: RespuestaRevision }) {
               t.bien ? (
                 <Pista
                   key={i}
-                  etiqueta={`${t.texto}: se escribe ${t.bien}${t.porque ? `. ${t.porque}` : ""}`}
+                  etiqueta={`${t.texto}: se escribe ${t.bien}${t.porque ? `. ${t.porque.replace(/\*\*/g, "")}` : ""}`}
                   mensaje={
                     <>
                       Se escribe: <span className="text-[#86efac]">{t.bien}</span>
-                      {t.porque && <span className="mt-1 block font-normal text-white/85">{t.porque}</span>}
+                      {t.porque && (
+                        <span className="mt-1 block font-normal text-white/85">
+                          <ConNegritas texto={t.porque} />
+                        </span>
+                      )}
                     </>
                   }
                   className="bg-[rgba(239,68,68,0.10)] font-semibold text-error underline decoration-error/50 decoration-dotted underline-offset-4"
@@ -270,13 +275,18 @@ function Abierta({ r }: { r: RespuestaRevision }) {
         </Bloque>
       ) : frases || sinUbicar.length > 0 ? (
         <Bloque titulo="Corrección">
-          <div className="rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed whitespace-pre-line text-tinta">
+          <div className="flex flex-col gap-2 rounded-[10px] bg-lavanda px-3.5 py-3 text-[15px] leading-relaxed text-tinta">
             {sinUbicar.map((p, i) => (
               <p key={i}>
-                • &quot;{p.mal}&quot; → &quot;{p.bien}&quot;{p.porque ? `: ${p.porque}` : ""}
+                • &quot;{p.mal}&quot; → &quot;{p.bien}&quot;
+                {p.porque && (
+                  <>
+                    : <ConNegritas texto={p.porque} />
+                  </>
+                )}
               </p>
             ))}
-            {frases && <p>{frases}</p>}
+            {frases && <ParrafosConNegritas texto={frases} />}
           </div>
         </Bloque>
       ) : (
